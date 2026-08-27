@@ -1,0 +1,124 @@
+import React from "react";
+import { useForm } from "react-hook-form";
+
+
+const PanVerification = () => {
+
+    const { register, handleSubmit, formState: { errors }, } = useForm();
+
+    const onSubmit = (data) => {
+        console.log(data);
+    };
+
+    return (
+        <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8">
+
+            <div className="w-full max-w-xl rounded-xl bg-white px-6 py-6 shadow-lg border border-[#D8E5DC]">
+
+                {/* Heading */}
+                <div className="mb-6 text-center">
+                    <h1 className="text-2xl font-bold text-[#26332C]">
+                        PAN Verification
+                    </h1>
+
+                    <p className="mt-1 text-sm text-[#68756E]">
+                        Enter your PAN details to complete verification.
+                    </p>
+                </div>
+
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="space-y-4">
+
+                    {/* PAN Number */}
+                    <div>
+                        <label
+                            htmlFor="panNumber"
+                            className="mb-1 block text-sm font-medium text-[#26332C]">
+                            PAN Number
+                        </label>
+
+                        <input
+                            type="text"
+                            id="panNumber"
+                            placeholder="Enter your PAN number"
+                            maxLength={10}
+                            {...register("panNumber", {
+                                required: "PAN number is required",
+                                pattern: {
+                                    value: /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/,
+                                    message: "Enter a valid PAN number",
+                                },
+                            })}
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+
+                        <p className="mt-1 min-h-[16px] text-xs text-red-500">
+                            {errors.panNumber?.message}
+                        </p>
+                    </div>
+
+                    {/* Full Name */}
+                    <div>
+                        <label
+                            htmlFor="fullName"
+                            className="mb-1 block text-sm font-medium text-[#26332C]">
+                            Full Name
+                        </label>
+
+                        <input
+                            type="text"
+                            id="fullName"
+                            placeholder="Enter your full name"
+                            {...register("fullName", {
+                                required: "Full name is required",
+                            })}
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+
+                        <p className="mt-1 min-h-[16px] text-xs text-red-500">
+                            {errors.fullName?.message}
+                        </p>
+                    </div>
+
+                    {/* Consent */}
+                    <div className="rounded-md border border-[#D8E5DC] bg-[#EEF5F0] p-3">
+
+                        <div className="flex items-start gap-2">
+
+                            <input
+                                type="checkbox"
+                                id="consentAccepted"
+                                {...register("consentAccepted", {
+                                    required: "Consent is required for PAN verification",
+                                })}
+                                className="mt-1 h-4 w-4 accent-[#3F8F5B]"/>
+
+                            <label
+                                htmlFor="consentAccepted"
+                                className="text-xs leading-5 text-[#526058]">
+                                I consent to the verification of my PAN
+                                details for identity verification purposes.
+                            </label>
+
+                        </div>
+
+                        <p className="mt-1 text-xs text-red-500">
+                            {errors.consentAccepted?.message}
+                        </p>
+
+                    </div>
+
+                  {/* Submit */}
+                    <button
+                        type="submit"
+                        className="w-full rounded-md bg-[#3F8F5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40">
+                        Verify PAN
+                    </button>
+
+                </form>
+
+            </div>
+        </div>
+    );
+};
+
+export default PanVerification;
