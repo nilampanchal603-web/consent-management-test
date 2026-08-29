@@ -9,10 +9,19 @@ const consentRecordSchema = new mongoose.Schema(
             trim: true,
         },
 
+        // Optional: set when the subject has a registered User account.
+        // Public forms (newsletter, contact) identify the subject by email.
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: true,
+            default: null,
+        },
+
+        subjectEmail: {
+            type: String,
+            trim: true,
+            lowercase: true,
+            default: null,
         },
 
         purpose: {
@@ -54,6 +63,30 @@ const consentRecordSchema = new mongoose.Schema(
             type: String,
             required: true,
             trim: true,
+        },
+
+        // Consent metadata
+        organizationId: {
+            type: String,
+            trim: true,
+            default: null,
+        },
+
+        applicationId: {
+            type: String,
+            trim: true,
+            default: null,
+        },
+
+        sourceUrl: {
+            type: String,
+            trim: true,
+            default: null,
+        },
+
+        dataCategories: {
+            type: [String],
+            default: [],
         },
     },
     {

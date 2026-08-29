@@ -1,7 +1,16 @@
 const mongoose = require("mongoose");
 
+const KYC_STATUSES = ["pending", "verified", "rejected", "not_submitted"];
+
 const panVerificationSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     panNumber: {
       type: String,
       required: true,
@@ -17,12 +26,13 @@ const panVerificationSchema = new mongoose.Schema(
 
     consentAccepted: {
       type: Boolean,
-      required: true,
+      default: true,
     },
 
     status: {
       type: String,
-      default: "Pending",
+      enum: KYC_STATUSES,
+      default: "pending",
     },
   },
   {

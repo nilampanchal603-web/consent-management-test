@@ -1,32 +1,42 @@
 const mongoose = require("mongoose");
 
+const KYC_STATUSES = ["pending", "verified", "rejected", "not_submitted"];
+
+/**
+ * Per-user KYC record for the /kyc page.
+ *
+ * Holds the raw (dummy/test) Aadhaar / PAN / bank values plus the verification
+ * status of each. The API layer NEVER returns these raw values - it returns
+ * masked representations only.
+ */
 const kycSchema = new mongoose.Schema(
   {
-    aadhaarNumber: {
-      type: String,
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
     },
 
+    aadhaarNumber: { type: String, default: null },
     aadhaarStatus: {
       type: String,
-      default: "Pending",
+      enum: KYC_STATUSES,
+      default: "not_submitted",
     },
 
-    panNumber: {
-      type: String,
-    },
-
+    panNumber: { type: String, default: null },
     panStatus: {
       type: String,
-      default: "Pending",
+      enum: KYC_STATUSES,
+      default: "not_submitted",
     },
 
-    accountNumber: {
-      type: String,
-    },
-
+    accountNumber: { type: String, default: null },
     bankStatus: {
       type: String,
-      default: "Pending",
+      enum: KYC_STATUSES,
+      default: "not_submitted",
     },
   },
   {
@@ -35,3 +45,4 @@ const kycSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Kyc", kycSchema);
+module.exports.KYC_STATUSES = KYC_STATUSES;

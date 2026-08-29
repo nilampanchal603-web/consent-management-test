@@ -1,7 +1,16 @@
 const mongoose = require("mongoose");
 
+const KYC_STATUSES = ["pending", "verified", "rejected", "not_submitted"];
+
 const bankDetailsSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     accountHolderName: {
       type: String,
       required: true,
@@ -35,7 +44,8 @@ const bankDetailsSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      default: "Pending",
+      enum: KYC_STATUSES,
+      default: "pending",
     },
   },
   {

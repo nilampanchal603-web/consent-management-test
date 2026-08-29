@@ -1,7 +1,16 @@
 const mongoose = require("mongoose");
 
+const KYC_STATUSES = ["pending", "verified", "rejected", "not_submitted"];
+
 const aadhaarVerificationSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     aadhaarNumber: {
       type: String,
       required: true,
@@ -20,7 +29,8 @@ const aadhaarVerificationSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      default: "Pending",
+      enum: KYC_STATUSES,
+      default: "pending",
     },
   },
   {
@@ -28,4 +38,4 @@ const aadhaarVerificationSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model("AadhaarVerification",aadhaarVerificationSchema);
+module.exports = mongoose.model("AadhaarVerification", aadhaarVerificationSchema);
