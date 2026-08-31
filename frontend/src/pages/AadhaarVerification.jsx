@@ -1,13 +1,30 @@
 import React from "react";
 import { useForm } from "react-hook-form";
+import axios from "axios";
+import { apiFetch } from "../lib/api";
 
 const AadhaarVerification = () => {
 
-    const { register, handleSubmit, formState: { errors }, } = useForm();
+    const { register, handleSubmit, reset, formState: { errors }, } = useForm();
 
-    const onSubmit = (data) => {
-        console.log(data);
-    };
+   const onSubmit = async (data) => {
+    try {
+        const response = await apiFetch("/api/kyc/aadhaar", {
+            method: "POST",
+            body: data,
+        });
+
+        console.log(response);
+
+        alert("Aadhaar submitted successfully");
+
+        reset();
+    } catch (error) {
+        console.error(error);
+
+        alert(error.message || "Failed to submit Aadhaar verification");
+    }
+};
 
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8">

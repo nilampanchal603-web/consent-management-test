@@ -2,6 +2,13 @@ const mongoose = require("mongoose");
 
 const supportTicketSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     name: {
       type: String,
       required: true,
@@ -33,33 +40,18 @@ const supportTicketSchema = new mongoose.Schema(
       trim: true,
     },
 
-    // Cloudinary file details
-    attachmentUrl: {
+    // Optional reference (e.g. a URL/filename) to a supporting file. This
+    // endpoint does not itself handle file uploads.
+    attachment: {
       type: String,
-      required: true,
       trim: true,
+      default: null,
     },
 
-    attachmentPublicId: {
+    status: {
       type: String,
-      required: true,
-      trim: true,
-    },
-
-    attachmentFileName: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-
-    attachmentFileSize: {
-      type: Number,
-      required: true,
-    },
-
-    consent: {
-      type: Boolean,
-      required: true,
+      enum: ["open", "in_progress", "resolved", "closed"],
+      default: "open",
     },
   },
   {

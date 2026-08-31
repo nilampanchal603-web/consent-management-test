@@ -2,6 +2,15 @@ const mongoose = require("mongoose");
 
 const feedbackSchema = new mongoose.Schema(
   {
+    // Optional: set when the feedback came from a logged-in user
+    // (identified via the x-user-id header). Public/anonymous
+    // submissions leave this null.
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     name: {
       type: String,
       required: true,

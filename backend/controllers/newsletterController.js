@@ -96,4 +96,62 @@ const newsletterController = async (req, res) => {
     }
 };
 
+/**
+ * POST /api/newsletter/unsubscribe
+ * Body: { email }
+ *
+ * Marks the subscription's marketingConsent off and withdraws the latest
+ * "newsletter_marketing" ConsentRecord for this email, if one is granted.
+ */
+const unsubscribeController = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: "email is required",
+            });
+        }
+
+        const normalizedEmail = String(email).toLowerCase().trim();
+
+        const subscription = await Newsletter.findOneAndUpdate(
+            { email: normalizedEmail },
+            { $set: { marketingConsent: false } },
+            { new: true }
+        );
+
+        if (!subscription) {
+            return res.status(404).json({
+                success: false,
+                message: "No newsletter subscription found for this email",
+            });
+        }
+
+        const consent = await ConsentRecord.findOne({
+            subjectEmail: normalizedEmail,
+            purpose: CONSENT_META.purposeId,
+        }).sort({ consentDate: -1 });
+
+        if (consent && consent.status === "granted") {
+            consent.status = "withdrawn";
+            consent.withdrawalDate = new Date();
+            await consent.save();
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Unsubscribed from newsletter successfully",
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to unsubscribe from newsletter",
+            err: error,
+        });
+    }
+};
+
 module.exports = newsletterController;
+module.exports.unsubscribeController = unsubscribeController;

@@ -1,14 +1,33 @@
 import React from "react";
 import { useForm } from "react-hook-form";
+import { submitPan } from "../lib/api";
 
 
 const PanVerification = () => {
 
-    const { register, handleSubmit, formState: { errors }, } = useForm();
+    const { register, handleSubmit, reset, formState: { errors }, } = useForm();
 
-    const onSubmit = (data) => {
-        console.log(data);
-    };
+   const onSubmit = async (data) => {
+    try {
+        const result = await submitPan({
+            panNumber: data.panNumber,
+            fullName: data.fullName,
+        });
+
+        console.log("PAN API Response:", result);
+
+        alert(
+            `PAN submitted successfully!\nStatus: ${result.pan.status}\nPAN: ${result.pan.maskedNumber}`
+        );
+
+        reset();
+
+    } catch (error) {
+        console.error("PAN API Error:", error);
+
+        alert(error.message || "PAN verification failed.");
+    }
+};
 
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8">
@@ -50,7 +69,7 @@ const PanVerification = () => {
                                     message: "Enter a valid PAN number",
                                 },
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.panNumber?.message}
@@ -72,7 +91,7 @@ const PanVerification = () => {
                             {...register("fullName", {
                                 required: "Full name is required",
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.fullName?.message}
@@ -90,7 +109,7 @@ const PanVerification = () => {
                                 {...register("consentAccepted", {
                                     required: "Consent is required for PAN verification",
                                 })}
-                                className="mt-1 h-4 w-4 accent-[#3F8F5B]"/>
+                                className="mt-1 h-4 w-4 accent-[#3F8F5B]" />
 
                             <label
                                 htmlFor="consentAccepted"
@@ -107,7 +126,7 @@ const PanVerification = () => {
 
                     </div>
 
-                  {/* Submit */}
+                    {/* Submit */}
                     <button
                         type="submit"
                         className="w-full rounded-md bg-[#3F8F5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40">

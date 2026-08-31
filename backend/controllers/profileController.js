@@ -19,27 +19,47 @@ const PROFILE_FIELDS = [
  */
 const getProfile = async (req, res) => {
     try {
-        let profile = await Profile.findOne({ userId: req.userId });
+     
+        const profile = await Profile.findOne({ userId: req.userId });
 
+        // User account (authMiddleware) fields used as fallback source
+        const userData = {
+            fullName: req.user.fullName,
+            email: req.user.email,
+            phone: req.user.phone,
+            dateOfBirth: req.user.dateOfBirth,
+            gender: req.user.gender,
+            address: req.user.address,
+            city: req.user.city,
+            state: req.user.state,
+            pincode: req.user.pincode,
+        };
+
+        const isMissing = (value) =>
+            value === undefined || value === null || value === "";
+
+        let responseProfile;
         if (!profile) {
-            profile = {
+            // No profile yet: return the User data as the profile
+            responseProfile = {
                 userId: req.userId,
-                fullName: req.user.fullName,
-                email: req.user.email,
-                phone: req.user.phone,
-                dateOfBirth: req.user.dateOfBirth || null,
-                gender: req.user.gender || null,
-                address: req.user.address || null,
-                city: req.user.city || null,
-                state: req.user.state || null,
-                pincode: req.user.pincode || null,
+                ...userData,
             };
+        } else {
+            // Profile exists: preserve its values, fill only missing fields
+            responseProfile = { ...profile.toObject() };
+            for (const field of PROFILE_FIELDS) {
+                if (isMissing(responseProfile[field]) && !isMissing(userData[field])) {
+                    responseProfile[field] = userData[field];
+                }
+            }
         }
 
         return res.status(200).json({
             success: true,
-            profile,
+            profile: responseProfile,
         });
+
     } catch (error) {
         return res.status(500).json({
             success: false,

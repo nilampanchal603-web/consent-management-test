@@ -62,13 +62,13 @@ const submitAadhaar = async (req, res) => {
                 maskedNumber: maskAadhaar(digits),
             },
         });
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: "Failed to submit Aadhaar verification",
-            err: error,
-        });
-    }
+   } catch (error) {
+       return res.status(500).json({
+        success: false,
+        message: "Failed to submit Aadhaar verification",
+        error: error.message
+    });
+}
 };
 
 module.exports = { submitAadhaar };

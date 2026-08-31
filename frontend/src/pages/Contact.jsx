@@ -1,8 +1,9 @@
 import React from "react";
 import { useForm } from "react-hook-form";
+import { createContact } from "../lib/api";
 
 const Contact = () => {
-    const { register, handleSubmit, formState: { errors }, } = useForm({ mode: "all" });
+    const { register, handleSubmit, reset, formState: { errors }, } = useForm({ mode: "all" });
 
     const validations = {
         name: {
@@ -60,13 +61,31 @@ const Contact = () => {
         },
     };
 
-    const onSubmit = (data) => {
-        console.log(data);
+    const onSubmit = async (data) => {
+        try {
+            const payload = {
+                name: data.name,
+                email: data.email,
+                phone: data.phone,
+                company: data.company,
+                message: data.message,
+                consent: data.consent,
+            };
 
-        // Backend API:
-        // POST /api/contact
+            const response = await createContact(payload);
+
+            console.log("Contact submitted successfully:", response);
+
+            alert("Your message has been sent successfully!");
+
+            // Clear the complete form after successful submission
+            reset();
+        } catch (error) {
+            console.error("Contact submission failed:", error);
+
+            alert(error.message || "Failed to send message");
+        }
     };
-
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-4">
 
@@ -96,7 +115,7 @@ const Contact = () => {
                             id="name"
                             placeholder="Enter your name"
                             {...register("name", validations.name)}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.name?.message}
@@ -116,7 +135,7 @@ const Contact = () => {
                             id="email"
                             placeholder="Enter your email"
                             {...register("email", validations.email)}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.email?.message}
@@ -136,7 +155,7 @@ const Contact = () => {
                             id="phone"
                             placeholder="Enter your phone number"
                             {...register("phone", validations.phone)}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.phone?.message}
@@ -156,7 +175,7 @@ const Contact = () => {
                             id="company"
                             placeholder="Enter your company name"
                             {...register("company", validations.company)}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.company?.message}
@@ -176,7 +195,7 @@ const Contact = () => {
                             rows="3"
                             placeholder="Write your message..."
                             {...register("message", validations.message)}
-                            className="w-full resize-none rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full resize-none rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.message?.message}
@@ -192,7 +211,7 @@ const Contact = () => {
                                 type="checkbox"
                                 id="consent"
                                 {...register("consent", validations.consent)}
-                                className="mt-1 h-4 w-4 accent-[#3F8F5B]"/>
+                                className="mt-1 h-4 w-4 accent-[#3F8F5B]" />
 
                             <label
                                 htmlFor="consent"

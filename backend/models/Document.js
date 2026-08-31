@@ -1,11 +1,27 @@
 const mongoose = require("mongoose");
 
+const DOCUMENT_TYPES = [
+  "Aadhaar Demo",
+  "PAN Demo",
+  "Driving Licence Demo",
+  "Passport Demo",
+  "Address Proof Demo",
+];
+
 const documentSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     documentType: {
       type: String,
       required: true,
       trim: true,
+      enum: DOCUMENT_TYPES,
     },
 
     fileName: {
@@ -42,3 +58,4 @@ const documentSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Document", documentSchema);
+module.exports.DOCUMENT_TYPES = DOCUMENT_TYPES;

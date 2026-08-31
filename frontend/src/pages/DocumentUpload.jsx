@@ -1,11 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { listDocuments, uploadDocument as uploadDocumentApi, deleteDocument } from "../lib/api";
+import { submitWithConsent } from "../consent-sdk/consentSDK";
 
 const DOCUMENT_TYPES = [
-    { value: "aadhaar_demo", label: "Aadhaar Demo" },
-    { value: "pan_demo", label: "PAN Demo" },
-    { value: "driving_licence_demo", label: "Driving Licence Demo" },
-    { value: "passport_demo", label: "Passport Demo" },
-    { value: "address_proof_demo", label: "Address Proof Demo" },
+    "Aadhaar Demo",
+    "PAN Demo",
+    "Driving Licence Demo",
+    "Passport Demo",
+    "Address Proof Demo",
 ];
 
 const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
@@ -25,12 +27,29 @@ const labelClass = "mb-1.5 block text-sm font-medium text-slate-700";
 const errorClass = "mt-1 min-h-[18px] text-xs font-medium text-red-600";
 
 const DocumentUpload = () => {
+    const formRef = useRef(null);
     const fileInputRef = useRef(null);
     const [documentType, setDocumentType] = useState("");
     const [file, setFile] = useState(null);
     const [consent, setConsent] = useState(false);
     const [errors, setErrors] = useState({});
     const [submitted, setSubmitted] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const [banner, setBanner] = useState(null);
+
+    const [documents, setDocuments] = useState([]);
+    const [loadingList, setLoadingList] = useState(true);
+    const [deletingId, setDeletingId] = useState(null);
+
+    const loadDocuments = () => {
+        setLoadingList(true);
+        listDocuments()
+            .then((res) => setDocuments(res.documents || []))
+            .catch((error) => setBanner({ type: "error", text: error.message }))
+            .finally(() => setLoadingList(false));
+    };
+
+    useEffect(loadDocuments, []);
 
     const validateFile = (selected) => {
         if (!selected) return "Please select a file to upload";
@@ -63,36 +82,94 @@ const DocumentUpload = () => {
         }
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setSubmitted(true);
+        setBanner(null);
         const next = validate();
         setErrors(next);
         if (Object.keys(next).length > 0) return;
 
-        console.log({ documentType, fileName: file?.name, consent });
+        setUploading(true);
+        try {
+            await submitWithConsent(
+                {
+                    purpose: "identity_document_processing",
+                    dataCategory: ["Identity Data", "Government ID Data"],
+                    source: "Document Upload Form",
+                },
+                async () => {
+                    const formData = new FormData();
+                    formData.append("documentType", documentType);
+                    formData.append("file", file);
+                    const res = await uploadDocumentApi(formData);
+                    setBanner({ type: "success", text: res.message });
+                    setDocumentType("");
+                    setFile(null);
+                    setConsent(false);
+                    setSubmitted(false);
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                    loadDocuments();
+                }
+            );
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        } finally {
+            setUploading(false);
+        }
+    };
 
-        // Backend API (not wired yet):
-        // POST /api/documents/upload
+    const onDelete = async (id) => {
+        setDeletingId(id);
+        setBanner(null);
+        try {
+            const res = await deleteDocument(id);
+            setBanner({ type: "success", text: res.message });
+            setDocuments((prev) => prev.filter((d) => d.id !== id));
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        } finally {
+            setDeletingId(null);
+        }
     };
 
     return (
         <div className="min-h-screen w-full bg-slate-50 px-4 py-10 sm:px-6 sm:py-12">
-            <div className="mx-auto flex w-full max-w-md flex-col">
+            <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
 
                 {/* Header */}
-                <div className="mb-6 text-center">
+                <div className="text-center">
                     <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                        Upload Document
+                        Documents
                     </h1>
                     <p className="mt-2 text-sm text-slate-500">
-                        Upload an identity document for verification. Accepted formats: PDF, JPG, PNG.
+                        Upload identity documents for verification. Accepted formats: PDF, JPG, PNG.
                     </p>
                 </div>
 
-                {/* Card */}
+                {banner && (
+                    <div
+                        className={`rounded-md px-3 py-2 text-sm ${
+                            banner.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                        }`}
+                    >
+                        {banner.text}
+                    </div>
+                )}
+
+                {/* Upload card */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                    <form
+                        ref={formRef}
+                        onSubmit={handleSubmit}
+                        noValidate
+                        className="space-y-4"
+                        data-consent-form="true"
+                        data-consent-purpose="identity_document_processing"
+                        data-consent-app-id="consent-test-app"
+                        data-personal-data="documentType,file"
+                        data-data-category="Identity Data,Government ID Data"
+                    >
 
                         {/* Document Type */}
                         <div>
@@ -114,8 +191,8 @@ const DocumentUpload = () => {
                             >
                                 <option value="">Select a document type</option>
                                 {DOCUMENT_TYPES.map((type) => (
-                                    <option key={type.value} value={type.value}>
-                                        {type.label}
+                                    <option key={type} value={type}>
+                                        {type}
                                     </option>
                                 ))}
                             </select>
@@ -173,11 +250,51 @@ const DocumentUpload = () => {
                         {/* Submit */}
                         <button
                             type="submit"
-                            className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+                            disabled={uploading}
+                            className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            Upload Document
+                            {uploading ? "Uploading…" : "Upload Document"}
                         </button>
                     </form>
+                </div>
+
+                {/* Document list */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <h2 className="text-base font-semibold tracking-tight text-slate-900">Your Documents</h2>
+
+                    {loadingList ? (
+                        <p className="mt-4 text-sm text-slate-500">Loading…</p>
+                    ) : documents.length === 0 ? (
+                        <p className="mt-4 text-sm text-slate-500">No documents uploaded yet.</p>
+                    ) : (
+                        <ul className="mt-4 divide-y divide-slate-200">
+                            {documents.map((doc) => (
+                                <li key={doc.id} className="flex items-center justify-between gap-4 py-3">
+                                    <div className="min-w-0">
+                                        <a
+                                            href={doc.fileUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="truncate text-sm font-medium text-emerald-700 hover:underline"
+                                        >
+                                            {doc.fileName}
+                                        </a>
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            {doc.documentType} · {(doc.fileSize / 1024).toFixed(0)} KB
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={deletingId === doc.id}
+                                        onClick={() => onDelete(doc.id)}
+                                        className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                                    >
+                                        {deletingId === doc.id ? "Deleting…" : "Delete"}
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
             </div>
         </div>

@@ -1,28 +1,28 @@
-const consentSettings = [
-    { title: "Account Creation", description: "Required to create and maintain your account", status: "granted" },
-    { title: "Marketing Communications", description: "Promotional emails, offers, and newsletters", status: "granted" },
-    { title: "Analytics & Usage Tracking", description: "Helps us understand how the product is used", status: "granted" },
-    { title: "Personalization", description: "Tailors content and recommendations to you", status: "off" },
-];
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { listConsents } from "../lib/api";
+import { CONSENT_PURPOSES } from "../consent-sdk/purposes";
 
 const dataCategories = [
-    { title: "Identity Data", description: "Name, date of birth, gender" },
+    { title: "Identity Data", description: "Name, date of birth, gender, government IDs" },
     { title: "Contact Data", description: "Email, phone number, address" },
-    { title: "Usage Data", description: "Pages visited, features used, session activity" },
-    { title: "Device Data", description: "Browser, operating system, IP address" },
-    { title: "Marketing Data", description: "Preferences, campaign responses" },
+    { title: "Employment Data", description: "Company, job title, employee ID" },
+    { title: "Professional Data", description: "Job title, employment type" },
+    { title: "Financial Profile Data", description: "Bank details, income range" },
+    { title: "Government ID Data", description: "Aadhaar, PAN, and other identity documents" },
+    { title: "Marketing Data", description: "Channel preferences, campaign responses" },
 ];
 
 const StatusPill = ({ status }) => {
     const styles = {
         granted: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-        off: "bg-slate-100 text-slate-600 ring-slate-500/20",
+        not_set: "bg-slate-100 text-slate-600 ring-slate-500/20",
         withdrawn: "bg-red-50 text-red-700 ring-red-600/20",
     };
-    const labels = { granted: "Granted", off: "Off", withdrawn: "Withdrawn" };
+    const labels = { granted: "Granted", not_set: "Not set", withdrawn: "Withdrawn" };
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${styles[status] || styles.off}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${styles[status] || styles.not_set}`}
         >
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
             {labels[status] || status}
@@ -39,6 +39,20 @@ const Section = ({ title, description, children }) => (
 );
 
 const PrivacySettings = () => {
+    const [records, setRecords] = useState({});
+    const [loading, setLoading] = useState(true);
+    const [noticeOpen, setNoticeOpen] = useState(false);
+
+    useEffect(() => {
+        listConsents()
+            .then((res) => {
+                const byPurpose = {};
+                for (const c of res.consents || []) byPurpose[c.purpose] = c;
+                setRecords(byPurpose);
+            })
+            .finally(() => setLoading(false));
+    }, []);
+
     return (
         <div className="min-h-screen w-full bg-slate-50 px-4 py-10 sm:px-6 sm:py-12">
             <div className="mx-auto w-full max-w-2xl">
@@ -64,42 +78,55 @@ const PrivacySettings = () => {
                         <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0 text-sm text-slate-600">
                                 <p className="font-medium text-slate-800">Current version: v1.0</p>
-                                <p className="mt-0.5">Last updated 12 Jan 2026</p>
+                                <p className="mt-0.5">Applies to every consent purpose listed below</p>
                             </div>
                             <button
                                 type="button"
+                                onClick={() => setNoticeOpen((v) => !v)}
                                 className="inline-flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-500 hover:text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 sm:w-auto"
                             >
-                                View Privacy Notice
+                                {noticeOpen ? "Hide Privacy Notice" : "View Privacy Notice"}
                             </button>
                         </div>
+                        {noticeOpen && (
+                            <p className="mt-3 rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-600">
+                                We collect only the data you provide through each form on this site, for the
+                                specific purpose disclosed at the point of collection (shown as the Purpose ID on
+                                the Consent Settings page). You can grant or withdraw consent for any purpose at
+                                any time; withdrawing consent may disable the related feature.
+                            </p>
+                        )}
                     </Section>
 
-                    {/* Consent Settings */}
+                    {/* Consent Settings summary */}
                     <Section
                         title="Consent Settings"
                         description="Your current consent status for each processing purpose."
                     >
-                        <ul className="divide-y divide-slate-200">
-                            {consentSettings.map((item) => (
-                                <li
-                                    key={item.title}
-                                    className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="text-sm font-medium text-slate-900">{item.title}</p>
-                                        <p className="mt-0.5 text-sm text-slate-500">{item.description}</p>
-                                    </div>
-                                    <StatusPill status={item.status} />
-                                </li>
-                            ))}
-                        </ul>
-                        <button
-                            type="button"
+                        {loading ? (
+                            <p className="text-sm text-slate-500">Loading…</p>
+                        ) : (
+                            <ul className="divide-y divide-slate-200">
+                                {CONSENT_PURPOSES.map((purpose) => (
+                                    <li
+                                        key={purpose.id}
+                                        className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium text-slate-900">{purpose.label}</p>
+                                            <p className="mt-0.5 text-sm text-slate-500">{purpose.description}</p>
+                                        </div>
+                                        <StatusPill status={records[purpose.id]?.status || "not_set"} />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <Link
+                            to="/settings/consents"
                             className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 sm:w-auto"
                         >
                             Manage Consent Settings
-                        </button>
+                        </Link>
                     </Section>
 
                     {/* Data Collection Categories */}
@@ -120,51 +147,21 @@ const PrivacySettings = () => {
                         </ul>
                     </Section>
 
-                    {/* Request Data */}
-                    <Section
-                        title="Request Data"
-                        description="Download a copy of the personal data we hold about you."
-                    >
-                        <button
-                            type="button"
-                            className="inline-flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-500 hover:text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 sm:w-auto"
-                        >
-                            Request My Data
-                        </button>
-                    </Section>
-
                     {/* Withdraw Consent */}
                     <section className="mt-6 rounded-xl border border-red-200 bg-red-50/50 p-5">
                         <h2 className="text-base font-semibold tracking-tight text-red-800">
                             Withdraw Consent
                         </h2>
                         <p className="mt-1 text-sm text-red-700/80">
-                            Withdraw consent for optional processing purposes. Some features may
-                            stop working. This action is recorded.
+                            Withdraw consent for any processing purpose from the Consent Settings page. Some
+                            features may stop working. Every change is recorded.
                         </p>
-                        <button
-                            type="button"
+                        <Link
+                            to="/settings/consents"
                             className="mt-4 inline-flex w-full items-center justify-center rounded-lg border border-red-300 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-sm transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 sm:w-auto"
                         >
-                            Withdraw Consent
-                        </button>
-                    </section>
-
-                    {/* Delete Account */}
-                    <section className="mt-4 rounded-xl border border-red-200 bg-red-50/50 p-5">
-                        <h2 className="text-base font-semibold tracking-tight text-red-800">
-                            Delete Account
-                        </h2>
-                        <p className="mt-1 text-sm text-red-700/80">
-                            Permanently delete your account and associated personal data. This
-                            action cannot be undone.
-                        </p>
-                        <button
-                            type="button"
-                            className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 sm:w-auto"
-                        >
-                            Delete My Account
-                        </button>
+                            Go to Consent Settings
+                        </Link>
                     </section>
 
                 </div>

@@ -1,13 +1,86 @@
-import React from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import {
+    getBankDetails,
+    createBankDetails,
+    updateBankDetails,
+    deleteBankDetails,
+} from "../lib/api";
+import { submitWithConsent } from "../consent-sdk/consentSDK";
+
+const PERSONAL_DATA = "accountHolderName,bankName,accountNumber,ifscCode,accountType";
+const DATA_CATEGORY = "Financial Profile Data";
 
 const BankDetailsVerification = () => {
+    const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
+    const [mode, setMode] = useState("loading"); // loading | add | edit
+    const [banner, setBanner] = useState(null);
+    const [deleting, setDeleting] = useState(false);
 
-    const { register, handleSubmit, formState: { errors }, } = useForm();
-
-    const onSubmit = (data) => {
-        console.log(data);
+    const load = () => {
+        setMode("loading");
+        getBankDetails()
+            .then((res) => {
+                reset({
+                    accountHolderName: res.bank.accountHolderName,
+                    bankName: res.bank.bankName,
+                    accountNumber: "", // never re-populate the raw number; only masked value is shown
+                    ifscCode: res.bank.ifscCode,
+                    accountType: res.bank.accountType,
+                });
+                setMode("edit");
+            })
+            .catch((error) => {
+                if (error.status === 404) {
+                    reset({});
+                    setMode("add");
+                } else {
+                    setMode("add");
+                    setBanner({ type: "error", text: error.message });
+                }
+            });
     };
+
+    useEffect(load, []);
+
+    const onSubmit = async (data) => {
+        setBanner(null);
+        try {
+            await submitWithConsent(
+                {
+                    purpose: "bank_account_processing",
+                    dataCategory: DATA_CATEGORY.split(","),
+                    source: "Bank Details Form",
+                },
+                async () => {
+                    const res = mode === "edit" ? await updateBankDetails(data) : await createBankDetails(data);
+                    setBanner({ type: "success", text: res.message });
+                    load();
+                }
+            );
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        }
+    };
+
+    const onDelete = async () => {
+        setBanner(null);
+        setDeleting(true);
+        try {
+            const res = await deleteBankDetails();
+            setBanner({ type: "success", text: res.message });
+            reset({});
+            setMode("add");
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    if (mode === "loading") {
+        return <div className="min-h-screen bg-gray-100 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
+    }
 
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-6">
@@ -21,11 +94,31 @@ const BankDetailsVerification = () => {
                     </h1>
 
                     <p className="mt-1 text-sm text-[#68756E]">
-                        Enter your bank details to complete verification.
+                        {mode === "edit"
+                            ? "Your bank details on file. Edit and re-submit to update, or delete to remove them."
+                            : "Enter your bank details to complete verification."}
                     </p>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" >
+                {banner && (
+                    <div
+                        className={`mb-4 rounded-md px-3 py-2 text-sm ${
+                            banner.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                        }`}
+                    >
+                        {banner.text}
+                    </div>
+                )}
+
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="space-y-3"
+                    data-consent-form="true"
+                    data-consent-purpose="bank_account_processing"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data={PERSONAL_DATA}
+                    data-data-category={DATA_CATEGORY}
+                >
 
                     {/* Account Holder Name */}
                     <div>
@@ -76,7 +169,7 @@ const BankDetailsVerification = () => {
                         <label
                             htmlFor="accountNumber"
                             className="mb-1 block text-sm font-medium text-[#26332C]">
-                            Account Number
+                            Account Number {mode === "edit" && <span className="text-xs font-normal text-[#68756E]">(re-enter to change)</span>}
                         </label>
 
                         <input
@@ -151,9 +244,20 @@ const BankDetailsVerification = () => {
                     {/* Submit */}
                     <button
                         type="submit"
-                        className="w-full rounded-md bg-[#3F8F5B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40">
-                        Verify Bank Details
+                        disabled={isSubmitting}
+                        className="w-full rounded-md bg-[#3F8F5B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40 disabled:opacity-60">
+                        {isSubmitting ? "Saving…" : mode === "edit" ? "Save Changes" : "Verify Bank Details"}
                     </button>
+
+                    {mode === "edit" && (
+                        <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={onDelete}
+                            className="w-full rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60">
+                            {deleting ? "Deleting…" : "Delete Bank Details"}
+                        </button>
+                    )}
 
                 </form>
 

@@ -1,8 +1,9 @@
 import React from "react";
 import { useForm } from "react-hook-form";
+import axios from "axios";
 
 const RequestDemo = () => {
-    const { register, handleSubmit, formState: { errors }, } = useForm({ mode: "all" });
+    const { register, handleSubmit, reset, formState: { errors }, } = useForm({ mode: "all" });
 
     const validations = {
         name: {
@@ -74,11 +75,29 @@ const RequestDemo = () => {
         },
     };
 
-    const onSubmit = (data) => {
-        console.log(data);
+    const onSubmit = async (data) => {
+        try {
+            const response = await axios.post(
+                "http://localhost:5000/api/demo-request",
+                data
+            );
 
-        // Backend API:
-        // POST /api/demo-request
+            console.log("Demo Request Response:", response.data);
+
+            alert("Demo request submitted successfully!");
+            // Form empty kar do
+            reset();
+        } catch (error) {
+            console.error(
+                "Demo Request Error:",
+                error.response?.data || error.message
+            );
+
+            alert(
+                error.response?.data?.message ||
+                "Failed to submit demo request"
+            );
+        }
     };
 
     return (
@@ -114,7 +133,7 @@ const RequestDemo = () => {
                                 id="name"
                                 placeholder="Enter your name"
                                 {...register("name", validations.name)}
-                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                             <p className="mt-1 min-h-[16px] text-xs text-red-500">
                                 {errors.name?.message}
@@ -134,7 +153,7 @@ const RequestDemo = () => {
                                 id="workEmail"
                                 placeholder="Enter your work email"
                                 {...register("workEmail", validations.workEmail)}
-                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                             <p className="mt-1 min-h-[16px] text-xs text-red-500">
                                 {errors.workEmail?.message}
@@ -154,7 +173,7 @@ const RequestDemo = () => {
                                 id="phone"
                                 placeholder="Enter your phone number"
                                 {...register("phone", validations.phone)}
-                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                             <p className="mt-1 min-h-[16px] text-xs text-red-500">
                                 {errors.phone?.message}
@@ -174,7 +193,7 @@ const RequestDemo = () => {
                                 id="companyName"
                                 placeholder="Enter your company name"
                                 {...register("companyName", validations.companyName)}
-                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                             <p className="mt-1 min-h-[16px] text-xs text-red-500">
                                 {errors.companyName?.message}
@@ -194,7 +213,7 @@ const RequestDemo = () => {
                                 id="jobTitle"
                                 placeholder="Enter your job title"
                                 {...register("jobTitle", validations.jobTitle)}
-                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                                className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                             <p className="mt-1 min-h-[16px] text-xs text-red-500">
                                 {errors.jobTitle?.message}
@@ -240,7 +259,7 @@ const RequestDemo = () => {
                                 rows="3"
                                 placeholder="Tell us what you would like to know..."
                                 {...register("message", validations.message)}
-                                className="w-full resize-none rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                                className="w-full resize-none rounded-md border border-[#C9D6CE] bg-white px-3 py-2.5 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                             <p className="mt-1 min-h-[16px] text-xs text-red-500">
                                 {errors.message?.message}
@@ -258,7 +277,7 @@ const RequestDemo = () => {
                                 type="checkbox"
                                 id="consent"
                                 {...register("consent", validations.consent)}
-                                className="mt-1 h-4 w-4 accent-[#3F8F5B]"/>
+                                className="mt-1 h-4 w-4 accent-[#3F8F5B]" />
 
                             <label
                                 htmlFor="consent"

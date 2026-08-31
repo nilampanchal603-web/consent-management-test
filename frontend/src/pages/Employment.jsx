@@ -1,13 +1,63 @@
-import React from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { getEmployment, createEmployment, updateEmployment } from "../lib/api";
+import { submitWithConsent } from "../consent-sdk/consentSDK";
+
+const PERSONAL_DATA = "companyName,jobTitle,employeeId,workEmail,workPhone,employmentType,annualIncomeRange";
+const DATA_CATEGORY = "Employment Data,Professional Data,Financial Profile Data";
 
 const Employment = () => {
+    const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
+    const [mode, setMode] = useState("loading"); // loading | add | edit
+    const [banner, setBanner] = useState(null); // { type: "success"|"error", text }
 
-    const { register, handleSubmit, formState: { errors }, } = useForm();
+    useEffect(() => {
+        let active = true;
+        getEmployment()
+            .then((res) => {
+                if (!active) return;
+                reset(res.employment);
+                setMode("edit");
+            })
+            .catch((error) => {
+                if (!active) return;
+                if (error.status === 404) {
+                    setMode("add");
+                } else {
+                    setMode("add");
+                    setBanner({ type: "error", text: error.message });
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [reset]);
 
-    const onSubmit = (data) => {
-        console.log(data);
+    const onSubmit = async (data) => {
+        setBanner(null);
+        try {
+            await submitWithConsent(
+                {
+                    purpose: "employment_information",
+                    dataCategory: DATA_CATEGORY.split(","),
+                    source: "Employment Form",
+                },
+                async () => {
+                    const res =
+                        mode === "edit" ? await updateEmployment(data) : await createEmployment(data);
+                    reset(res.employment);
+                    setMode("edit");
+                    setBanner({ type: "success", text: res.message });
+                }
+            );
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        }
     };
+
+    if (mode === "loading") {
+        return <div className="min-h-screen bg-gray-100 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
+    }
 
     return (
         <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-6">
@@ -21,11 +71,29 @@ const Employment = () => {
                     </h1>
 
                     <p className="mt-1 text-sm text-[#68756E]">
-                        Enter your employment details.
+                        {mode === "edit" ? "View or update your employment details." : "Enter your employment details."}
                     </p>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
+                {banner && (
+                    <div
+                        className={`mb-4 rounded-md px-3 py-2 text-sm ${
+                            banner.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                        }`}
+                    >
+                        {banner.text}
+                    </div>
+                )}
+
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2"
+                    data-consent-form="true"
+                    data-consent-purpose="employment_information"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data={PERSONAL_DATA}
+                    data-data-category={DATA_CATEGORY}
+                >
 
                     {/* Company Name */}
                     <div>
@@ -153,19 +221,14 @@ const Employment = () => {
                             Employment Type
                         </label>
 
-                        <select
+                        <input
+                            type="text"
                             id="employmentType"
+                            placeholder="e.g. Full Time, Part Time, Contract"
                             {...register("employmentType", {
                                 required: "Employment type is required",
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]">
-                            <option value="">Select employment type</option>
-                            <option value="full-time">Full-time</option>
-                            <option value="part-time">Part-time</option>
-                            <option value="contract">Contract</option>
-                            <option value="internship">Internship</option>
-                            <option value="freelance">Freelance</option>
-                        </select>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.employmentType?.message}
@@ -180,19 +243,14 @@ const Employment = () => {
                             Annual Income Range
                         </label>
 
-                        <select
+                        <input
+                            type="text"
                             id="annualIncomeRange"
+                            placeholder="e.g. 5-10 LPA"
                             {...register("annualIncomeRange", {
                                 required: "Annual income range is required",
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]">
-                            <option value="">Select annual income range</option>
-                            <option value="below-3-lakhs">Below ₹3 Lakhs</option>
-                            <option value="3-5-lakhs">₹3 Lakhs - ₹5 Lakhs</option>
-                            <option value="5-10-lakhs">₹5 Lakhs - ₹10 Lakhs</option>
-                            <option value="10-20-lakhs">₹10 Lakhs - ₹20 Lakhs</option>
-                            <option value="above-20-lakhs">Above ₹20 Lakhs</option>
-                        </select>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.annualIncomeRange?.message}
@@ -203,8 +261,9 @@ const Employment = () => {
                     <div className="md:col-span-2">
                         <button
                             type="submit"
-                            className="w-full rounded-md bg-[#3F8F5B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40">
-                            Submit
+                            disabled={isSubmitting}
+                            className="w-full rounded-md bg-[#3F8F5B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40 disabled:opacity-60">
+                            {isSubmitting ? "Saving…" : mode === "edit" ? "Save Changes" : "Submit"}
                         </button>
                     </div>
 

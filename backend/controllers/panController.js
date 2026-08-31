@@ -15,6 +15,13 @@ const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
  */
 const submitPan = async (req, res) => {
     try {
+        console.log("========== PAN API HIT ==========");
+        console.log("REQ.USER ID:", req.userId);
+        console.log("REQ.BODY:", {
+            panNumber: req.body.panNumber,
+            fullName: req.body.fullName,
+        });
+
         const { panNumber, fullName } = req.body;
 
         if (!panNumber || !fullName) {
@@ -25,12 +32,15 @@ const submitPan = async (req, res) => {
         }
 
         const pan = String(panNumber).toUpperCase().trim();
+
         if (!PAN_REGEX.test(pan)) {
             return res.status(400).json({
                 success: false,
                 message: "panNumber must match format ABCDE1234F",
             });
         }
+
+        console.log("PAN VALID");
 
         const record = await PanVerification.create({
             userId: req.userId,
@@ -40,11 +50,26 @@ const submitPan = async (req, res) => {
             status: "pending",
         });
 
+        console.log("PAN SAVED:", record._id);
+
         await Kyc.findOneAndUpdate(
             { userId: req.userId },
-            { $set: { panNumber: pan, panStatus: "pending" }, $setOnInsert: { userId: req.userId } },
-            { upsert: true, setDefaultsOnInsert: true }
+            {
+                $set: {
+                    panNumber: pan,
+                    panStatus: "pending",
+                },
+                $setOnInsert: {
+                    userId: req.userId,
+                },
+            },
+            {
+                upsert: true,
+                setDefaultsOnInsert: true,
+            }
         );
+
+        console.log("KYC UPDATED");
 
         return res.status(201).json({
             success: true,
@@ -54,11 +79,14 @@ const submitPan = async (req, res) => {
                 maskedNumber: maskPan(pan),
             },
         });
+
     } catch (error) {
+
+        console.error("PAN ERROR:", error);
+
         return res.status(500).json({
             success: false,
             message: "Failed to submit PAN verification",
-            err: error,
         });
     }
 };

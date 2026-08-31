@@ -1,10 +1,16 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useNavigate, Link, Navigate } from "react-router-dom";
+import { login as loginApi } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 
 const Login = () => {
-    const { register, handleSubmit, formState: { errors }, } = useForm({mode:"onChenge"});
+    const { register, handleSubmit, formState: { errors, isSubmitting }, } = useForm({mode:"onChange"});
+    const { login, isAuthenticated } = useAuth();
+    const navigate = useNavigate();
 
     const [showPassword, setShowPassword] = useState(false);
+    const [serverError, setServerError] = useState("");
 
     const validations = {
         email: {
@@ -25,12 +31,21 @@ const Login = () => {
             },
         },
     };
-    const onSubmit = (data) => {
-        console.log(data);
-
-        // Backend API:
-        // POST /api/contact
+    const onSubmit = async (data) => {
+        setServerError("");
+        try {
+            const res = await loginApi({ email: data.email, password: data.password });
+            login({ id: res.user.id, fullName: res.user.fullName, email: res.user.email });
+            navigate("/dashboard", { replace: true });
+        } catch (error) {
+            setServerError(error.message || "Login failed");
+        }
     };
+
+    // Already logged in? Skip the login screen.
+    if (isAuthenticated) {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     const fieldClass = (hasError) =>
         [
@@ -116,21 +131,29 @@ const Login = () => {
                         </a>
                     </div>
 
+                    {/* Server error */}
+                    {serverError && (
+                        <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+                            {serverError}
+                        </p>
+                    )}
+
                     {/* Login Button */}
                     <button
                         type="submit"
-                        className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
-                        Login
+                        disabled={isSubmitting}
+                        className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                        {isSubmitting ? "Logging in…" : "Login"}
                     </button>
 
                     {/* Signup Link */}
                     <p className="pt-2 text-center text-sm text-slate-500">
                         Don't have an account?{" "}
-                        <a
-                            href="/signup"
+                        <Link
+                            to="/register/complete"
                             className="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
                             Sign Up
-                        </a>
+                        </Link>
                     </p>
 
                 </form>

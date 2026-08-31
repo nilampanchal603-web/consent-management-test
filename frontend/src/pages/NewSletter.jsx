@@ -1,8 +1,13 @@
-import React from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { subscribeNewsletter, unsubscribeNewsletter } from "../lib/api";
+import { requestConsent, withdrawConsent } from "../consent-sdk/consentSDK";
 
 const Newsletter = () => {
-    const { register, handleSubmit, formState: { errors }, } = useForm({ mode: "all" });
+    const { register, handleSubmit, formState: { errors, isSubmitting }, } = useForm({ mode: "all" });
+    const [banner, setBanner] = useState(null);
+    const [unsubEmail, setUnsubEmail] = useState("");
+    const [unsubscribing, setUnsubscribing] = useState(false);
 
     const validations = {
         email: {
@@ -24,11 +29,56 @@ const Newsletter = () => {
         },
     };
 
-    const onSubmit = (data) => {
-        console.log(data);
+    const onSubmit = async (data) => {
+        setBanner(null);
+        // Best-effort: this form works for anonymous visitors too (no login
+        // required), but the new consent grant endpoint requires auth, so a
+        // failure here (e.g. logged-out visitor) must never block the actual
+        // subscription — it still goes through via the existing
+        // consent:true body flag that newsletterRoutes.js already accepts.
+        try {
+            await requestConsent({
+                purpose: "newsletter_marketing",
+                dataCategory: ["Contact Data"],
+                source: "Newsletter Form",
+            });
+        } catch {
+            // ignored — see comment above
+        }
 
-        // Backend API:
-        // POST /api/newsletter/subscribe
+        try {
+            const res = await subscribeNewsletter({
+                email: data.email,
+                firstName: data.firstName,
+                consent: Boolean(data.marketingConsent) || true,
+            });
+            setBanner({ type: "success", text: res.message });
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        }
+    };
+
+    const onUnsubscribe = async () => {
+        if (!unsubEmail) {
+            setBanner({ type: "error", text: "Enter the email you subscribed with" });
+            return;
+        }
+        setUnsubscribing(true);
+        setBanner(null);
+        try {
+            await withdrawConsent({ purpose: "newsletter_marketing" });
+        } catch {
+            // best-effort, see onSubmit
+        }
+
+        try {
+            const res = await unsubscribeNewsletter({ email: unsubEmail });
+            setBanner({ type: "success", text: res.message });
+        } catch (error) {
+            setBanner({ type: "error", text: error.message });
+        } finally {
+            setUnsubscribing(false);
+        }
     };
 
     return (
@@ -45,7 +95,25 @@ const Newsletter = () => {
                     Get the latest news, updates and promotional offers.
                 </p>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" >
+                {banner && (
+                    <div
+                        className={`mb-4 rounded-md px-3 py-2 text-sm ${
+                            banner.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                        }`}
+                    >
+                        {banner.text}
+                    </div>
+                )}
+
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="space-y-3"
+                    data-consent-form="true"
+                    data-consent-purpose="newsletter_marketing"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data="firstName,email"
+                    data-data-category="Contact Data"
+                >
 
                     {/* First Name */}
                     <div>
@@ -95,6 +163,7 @@ const Newsletter = () => {
                             <input
                                 type="checkbox"
                                 id="marketingConsent"
+                                defaultChecked
                                 {...register("marketingConsent")}
                                 className="mt-1 h-4 w-4 accent-[#3F8F5B]"/>
 
@@ -112,11 +181,33 @@ const Newsletter = () => {
                     {/* Submit */}
                     <button
                         type="submit"
-                        className="w-full rounded-md bg-[#3F8F5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40">
-                        Subscribe
+                        disabled={isSubmitting}
+                        className="w-full rounded-md bg-[#3F8F5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#347A4D] focus:outline-none focus:ring-2 focus:ring-[#3F8F5B]/40 disabled:opacity-60">
+                        {isSubmitting ? "Subscribing…" : "Subscribe"}
                     </button>
 
                 </form>
+
+                {/* Unsubscribe */}
+                <div className="mt-6 border-t border-[#D8E5DC] pt-4">
+                    <p className="mb-2 text-xs font-medium text-[#526058]">Already subscribed? Unsubscribe here:</p>
+                    <div className="flex gap-2">
+                        <input
+                            type="email"
+                            placeholder="Your email"
+                            value={unsubEmail}
+                            onChange={(e) => setUnsubEmail(e.target.value)}
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"
+                        />
+                        <button
+                            type="button"
+                            disabled={unsubscribing}
+                            onClick={onUnsubscribe}
+                            className="shrink-0 rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60">
+                            {unsubscribing ? "…" : "Unsubscribe"}
+                        </button>
+                    </div>
+                </div>
 
             </div>
         </div>

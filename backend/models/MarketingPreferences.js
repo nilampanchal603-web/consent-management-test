@@ -2,6 +2,14 @@ const mongoose = require("mongoose");
 
 const marketingPreferencesSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+      index: true,
+    },
+
     email: {
       type: Boolean,
       default: false,
@@ -17,7 +25,7 @@ const marketingPreferencesSchema = new mongoose.Schema(
       default: false,
     },
 
-    calls: {
+    phone: {
       type: Boolean,
       default: false,
     },

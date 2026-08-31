@@ -1,15 +1,15 @@
  require("dotenv").config();
 
 const express = require("express");
+const cors = require("cors");
 const app = express();
 
 const connectDB = require("./utils/db");
 
 connectDB();
-
-const PORT = process.env.PORT || 5000;
-
+app.use(cors());
 app.use(express.json());
+const PORT = process.env.PORT || 5000;
 
 // Signup routes
 const signupRoutes = require("./routes/signupRoutes");
@@ -50,6 +50,30 @@ app.use("/api/kyc/pan", panRoutes);
 // Bank details
 const bankDetailsRoutes = require("./routes/bankDetailsRoutes");
 app.use("/api/bank-details", bankDetailsRoutes);
+
+// Employment information
+const employmentRoutes = require("./routes/employmentRoutes");
+app.use("/api/employment", employmentRoutes);
+
+// Document upload
+const documentRoutes = require("./routes/documentRoutes");
+app.use("/api/documents", documentRoutes);
+
+// Marketing preferences
+const marketingPreferenceRoutes = require("./routes/marketingPreferenceRoutes");
+app.use("/api/preferences/marketing", marketingPreferenceRoutes);
+
+// Support ticket
+const supportTicketRoutes = require("./routes/supportTicketRoutes");
+app.use("/api/support", supportTicketRoutes);
+
+// Feedback
+const feedbackRoutes = require("./routes/feedbackRoutes");
+app.use("/api", feedbackRoutes);
+
+// Consent settings (list / grant / withdraw)
+const consentRoutes = require("./routes/consentRoutes");
+app.use("/api/consents", consentRoutes);
 
 // Test route
 app.get("/", (req, res) => {

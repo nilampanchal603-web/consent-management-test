@@ -12,4 +12,8 @@ router.post(
     newsletterController
 );
 
+// POST /api/newsletter/unsubscribe — no consent gate: withdrawing consent
+// must always be possible, even if the stored grant has already lapsed.
+router.post("/unsubscribe", newsletterController.unsubscribeController);
+
 module.exports = router;

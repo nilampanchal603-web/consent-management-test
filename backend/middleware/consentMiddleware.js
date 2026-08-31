@@ -107,5 +107,35 @@ const requireConsent = (purposeId, options = {}) => {
     };
 };
 
+/**
+ * Standalone consent lookup, reusing the same stored-ConsentRecord logic as
+ * requireConsent (step 3 above), for callers that need to check consent for
+ * more than one purpose within a single request (e.g. multi-channel
+ * marketing preferences) instead of gating a whole route on one purpose.
+ */
+const getConsentStatus = async (subjectId, purposeId) => {
+    const user = subjectId ? await User.findById(subjectId) : null;
+    if (!user) return "missing";
+
+    const orConditions = [{ userId: user._id }];
+    if (user.email) {
+        orConditions.push({ subjectEmail: user.email.toLowerCase() });
+    }
+
+    const consent = await ConsentRecord.findOne({
+        purpose: purposeId,
+        $or: orConditions,
+    }).sort({ consentDate: -1 });
+
+    return consent ? consent.status : "missing";
+};
+
+const hasGrantedConsent = async (subjectId, purposeId) => {
+    const status = await getConsentStatus(subjectId, purposeId);
+    return status === "granted";
+};
+
 module.exports = requireConsent;
 module.exports.requireConsent = requireConsent;
+module.exports.getConsentStatus = getConsentStatus;
+module.exports.hasGrantedConsent = hasGrantedConsent;
