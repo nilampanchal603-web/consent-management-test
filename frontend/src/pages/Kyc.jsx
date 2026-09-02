@@ -1,7 +1,51 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
+import { listConsents } from "../lib/api";
+
+// Map a purpose's *current* consent status to the KYC card's display label.
+// Only a currently `granted` consent counts as Verified — a missing or
+// `withdrawn` consent (and anything else) shows as Pending. This is display
+// mapping only; the stored ConsentRecord status is never changed.
+const toDisplayStatus = (consentStatus) =>
+    consentStatus === "granted" ? "Verified" : "Pending";
+
+const StatusBadge = ({ status }) =>
+    status === "Verified" ? (
+        <span className="rounded-full bg-[#EEF5F0] px-3 py-1 text-xs font-medium text-[#3F8F5B]">
+            Verified
+        </span>
+    ) : (
+        <span className="rounded-full bg-[#FFF7E6] px-3 py-1 text-xs font-medium text-[#B7791F]">
+            Pending
+        </span>
+    );
 
 const Kyc = () => {
+    // consent status keyed by purpose id; unknown purpose => undefined => Pending
+    const [consentStatus, setConsentStatus] = useState({});
+
+    useEffect(() => {
+        let active = true;
+        listConsents()
+            .then((res) => {
+                if (!active) return;
+                const map = {};
+                for (const c of res.consents || []) map[c.purpose] = c.status;
+                setConsentStatus(map);
+            })
+            .catch(() => {
+                // On failure, leave everything Pending (safe default).
+                if (active) setConsentStatus({});
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const aadhaarStatus = toDisplayStatus(consentStatus.kyc_aadhaar_verification);
+    const panStatus = toDisplayStatus(consentStatus.kyc_pan_verification);
+    const bankStatus = toDisplayStatus(consentStatus.bank_account_processing);
+
     return (
         <div className="min-h-screen bg-gray-100 px-4 py-8 pt-20">
 
@@ -29,9 +73,7 @@ const Kyc = () => {
                                 Aadhaar Verification
                             </h2>
 
-                            <span className="rounded-full bg-[#EEF5F0] px-3 py-1 text-xs font-medium text-[#3F8F5B]">
-                                Verified
-                            </span>
+                            <StatusBadge status={aadhaarStatus} />
                         </div>
 
                         <p className="mb-2 text-xs text-[#68756E]">
@@ -58,9 +100,7 @@ const Kyc = () => {
                                 PAN Verification
                             </h2>
 
-                            <span className="rounded-full bg-[#EEF5F0] px-3 py-1 text-xs font-medium text-[#3F8F5B]">
-                                Verified
-                            </span>
+                            <StatusBadge status={panStatus} />
                         </div>
 
                         <p className="mb-2 text-xs text-[#68756E]">
@@ -87,9 +127,7 @@ const Kyc = () => {
                                 Bank Verification
                             </h2>
 
-                            <span className="rounded-full bg-[#FFF7E6] px-3 py-1 text-xs font-medium text-[#B7791F]">
-                                Pending
-                            </span>
+                            <StatusBadge status={bankStatus} />
                         </div>
 
                         <p className="mb-2 text-xs text-[#68756E]">

@@ -18,7 +18,7 @@ const requireAuth = async (req, res, next) => {
             req.headers["x-user-id"] ||
             req.body?.userId ||
             req.query?.userId;
-        
+
         if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
             return res.status(401).json({
                 success: false,
@@ -27,6 +27,7 @@ const requireAuth = async (req, res, next) => {
         }
 
         const user = await User.findById(userId);
+      
         if (!user) {
             return res.status(401).json({
                 success: false,

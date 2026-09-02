@@ -16,7 +16,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 const feedbackController = async (req, res) => {
     try {
-        const { name, email, rating, feedback } = req.body;
+            const { name, email, rating, feedback } = req.body;
 
         if (!name || !email || rating === undefined || rating === null || !feedback) {
             return res.status(400).json({
@@ -49,13 +49,14 @@ const feedbackController = async (req, res) => {
                 ? rawUserId
                 : null;
 
-        const record = await Feedback.create({
+          const record = await Feedback.create({
             userId,
             name: String(name).trim(),
             email: normalizedEmail,
             rating: ratingValue,
             feedback: String(feedback).trim(),
         });
+      
 
         return res.status(201).json({
             success: true,

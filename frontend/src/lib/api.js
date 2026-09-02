@@ -150,6 +150,34 @@ export const grantConsentApi = (payload) =>
 export const withdrawConsentApi = (payload) =>
     apiFetch("/api/consents/withdraw", { method: "POST", body: payload });
 
+// Support ticket
+export const createSupportTicket = (payload) =>
+    apiFetch("/api/support/ticket", { method: "POST", body: payload });
+
+// Privacy settings — data request / account deletion (PRD Section 22)
+export const requestMyData = () =>
+    apiFetch("/api/privacy/data-request", { method: "POST", body: {} });
+export const requestAccountDeletion = () =>
+    apiFetch("/api/privacy/delete-account", { method: "POST", body: {} });
+
+// ---------------------------------------------------------------------------
+// Feedback
+// ---------------------------------------------------------------------------
+
+export const submitFeedback = (payload) =>
+    apiFetch("/api/feedback", {
+        method: "POST",
+        body: payload,
+    });
+
+// RESTful purpose-scoped consent endpoints (Consent Settings page).
+export const getConsent = (purposeId) =>
+    apiFetch(`/api/consents/${purposeId}`);
+export const grantConsentByPurpose = (purposeId, payload = {}) =>
+    apiFetch(`/api/consents/${purposeId}/grant`, { method: "POST", body: payload });
+export const withdrawConsentByPurpose = (purposeId) =>
+    apiFetch(`/api/consents/${purposeId}/withdraw`, { method: "POST", body: {} });
+
 // ---------------------------------------------------------------------------
 // KYC - PAN
 // ---------------------------------------------------------------------------

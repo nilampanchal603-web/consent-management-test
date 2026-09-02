@@ -74,5 +74,27 @@ const createSupportTicket = async (req, res) => {
         });
     }
 };
+const getSupportTickets = async (req, res) => {
+    try {
+        const tickets = await SupportTicket.find({
+            userId: req.userId,
+        }).sort({ createdAt: -1 });
 
-module.exports = { createSupportTicket };
+        return res.status(200).json({
+            success: true,
+            tickets,
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch support tickets",
+            err: error,
+        });
+    }
+};
+
+
+module.exports = {
+    createSupportTicket,
+    getSupportTickets,
+};

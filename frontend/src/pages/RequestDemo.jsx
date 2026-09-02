@@ -115,7 +115,15 @@ const RequestDemo = () => {
                     will contact you.
                 </p>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="space-y-3"
+                    data-consent-form="true"
+                    data-consent-purpose="sales_demo_request"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data="name,workEmail,phone,companyName,jobTitle,companySize,message"
+                    data-data-category="Identity Data,Contact Data"
+                >
 
                     {/* Two Columns */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-3">

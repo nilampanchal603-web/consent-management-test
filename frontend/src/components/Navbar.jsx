@@ -6,7 +6,6 @@ const LINKS = [
     { to: "/profile", label: "Profile" },
     { to: "/employment", label: "Employment" },
     { to: "/kyc", label: "KYC" },
-    { to: "/kyc/bank-details", label: "Bank" },
     { to: "/document-upload", label: "Documents" },
     { to: "/marketing-preferences", label: "Marketing" },
     { to: "/settings/consents", label: "Consents" },

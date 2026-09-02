@@ -1,8 +1,20 @@
+const crypto = require("crypto");
+
 const AadhaarVerification = require("../models/AadhaarVerification");
 const Kyc = require("../models/Kyc");
+const ConsentRecord = require("../models/ConsentRecord");
 const { maskAadhaar } = require("../utils/mask");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 const PURPOSE = "kyc_aadhaar_verification";
+
+// Fixed consent metadata for the Aadhaar verification form.
+const CONSENT_META = {
+    source: "kyc_aadhaar_form",
+    sourceUrl: "/kyc/aadhaar",
+    noticeVersion: "v1",
+    dataCategories: ["Identity Data", "Government ID Data"],
+};
 
 /**
  * POST /api/kyc/aadhaar
@@ -36,6 +48,31 @@ const submitAadhaar = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "aadhaarNumber must be a 12-digit number",
+            });
+        }
+
+        // Consent accepted -> record it before any Aadhaar data is stored.
+        // Idempotent: reuse an existing granted record instead of duplicating.
+        const existingConsent = await ConsentRecord.findOne({
+            userId: req.userId,
+            purpose: PURPOSE,
+        }).sort({ consentDate: -1 });
+
+        if (!existingConsent || existingConsent.status !== "granted") {
+            await ConsentRecord.create({
+                consentId: crypto.randomUUID(),
+                userId: req.userId,
+                subjectEmail: req.user?.email?.toLowerCase() || null,
+                purpose: PURPOSE,
+                status: "granted",
+                consentDate: new Date(),
+                noticeVersion: CONSENT_META.noticeVersion,
+                source: CONSENT_META.source,
+                application: APPLICATION_ID,
+                organizationId: ORGANIZATION_ID,
+                applicationId: APPLICATION_ID,
+                sourceUrl: CONSENT_META.sourceUrl,
+                dataCategories: CONSENT_META.dataCategories,
             });
         }
 

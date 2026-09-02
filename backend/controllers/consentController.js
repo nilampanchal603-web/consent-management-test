@@ -1,5 +1,6 @@
-const crypto = require("crypto");
 const ConsentRecord = require("../models/ConsentRecord");
+const { createConsentRecord } = require("../utils/consent");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 /**
  * Consent Settings backend (List / Grant / Withdraw).
@@ -17,12 +18,55 @@ const APPLICATION_NAME = "Web App";
 const DEFAULT_NOTICE_VERSION = "v1.0";
 
 /**
+ * PRD sourceUrl mapping for purposes granted through this generic endpoint.
+ * Any grant coming from the Register Wizard (source: "Register Wizard — Step N",
+ * e.g. account_creation at Step 1, profile_management at Step 2, the marketing
+ * purposes at Step 3) is recorded against "/register/complete". Outside the
+ * wizard, profile_management defaults to the standalone Profile page. The
+ * marketing purposes are only ever granted from the wizard today, so they map
+ * to "/register/complete" regardless.
+ */
+const PURPOSE_SOURCE_URL = {
+    profile_management: "/profile",
+    marketing_email: "/register/complete",
+    marketing_sms: "/register/complete",
+    marketing_whatsapp: "/register/complete",
+    customer_support: "/support-ticket",
+    service_feedback: "/feedback",
+    bank_account_processing: "/bank-details",
+};
+
+const resolveSourceUrl = (purpose, source) => {
+    if (typeof source === "string" && source.includes("Register Wizard")) {
+        return "/register/complete";
+    }
+    return PURPOSE_SOURCE_URL[purpose] || null;
+};
+
+/**
+ * Matches requireConsent's own lookup (backend/middleware/consentMiddleware.js):
+ * a ConsentRecord can be linked by userId (authenticated flows) OR by
+ * subjectEmail (public forms — Contact Us, Newsletter, Demo Request — which
+ * only link userId if a matching User account already existed at submission
+ * time). Without this OR, a record created before signup, or from a public
+ * form, never shows up on the Consent Settings screen even though the gate
+ * middleware already treats it as the user's granted consent.
+ */
+const subjectFilter = (req) => {
+    const or = [{ userId: req.userId }];
+    if (req.user?.email) {
+        or.push({ subjectEmail: req.user.email.toLowerCase() });
+    }
+    return { $or: or };
+};
+
+/**
  * GET /api/consents
  * Returns the latest ConsentRecord per purpose for the logged-in user.
  */
 const listConsents = async (req, res) => {
     try {
-        const records = await ConsentRecord.find({ userId: req.userId }).sort({
+        const records = await ConsentRecord.find(subjectFilter(req)).sort({
             consentDate: -1,
         });
 
@@ -58,14 +102,58 @@ const listConsents = async (req, res) => {
 };
 
 /**
- * POST /api/consents/grant
- * Body: { purpose, source, noticeVersion?, dataCategories? }
+ * GET /api/consents/:purposeId
+ * Returns the latest ConsentRecord for one purpose for the logged-in user.
+ */
+const getConsentByPurpose = async (req, res) => {
+    try {
+        const { purposeId } = req.params;
+
+        const record = await ConsentRecord.findOne({
+            ...subjectFilter(req),
+            purpose: purposeId,
+        }).sort({ consentDate: -1 });
+
+        if (!record) {
+            return res.status(404).json({
+                success: false,
+                message: "No consent record found for this purpose",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            consent: {
+                purpose: record.purpose,
+                status: record.status,
+                consentDate: record.consentDate,
+                withdrawalDate: record.withdrawalDate,
+                noticeVersion: record.noticeVersion,
+                source: record.source,
+                application: record.application,
+                dataCategories: record.dataCategories,
+            },
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch consent",
+            err: error,
+        });
+    }
+};
+
+/**
+ * POST /api/consents/grant                (purpose in body)
+ * POST /api/consents/:purposeId/grant     (purpose in URL)
+ * Body: { source?, noticeVersion?, dataCategories? }
  * Idempotent: if a granted record already exists for this purpose, it is
  * returned as-is instead of creating a duplicate.
  */
 const grantConsent = async (req, res) => {
     try {
-        const { purpose, source, noticeVersion, dataCategories } = req.body;
+        const purpose = req.params.purposeId || req.body.purpose;
+        const { source, noticeVersion, dataCategories } = req.body;
 
         if (!purpose || typeof purpose !== "string") {
             return res.status(400).json({
@@ -87,16 +175,18 @@ const grantConsent = async (req, res) => {
             });
         }
 
-        const record = await ConsentRecord.create({
-            consentId: crypto.randomUUID(),
+        const record = await createConsentRecord({
             userId: req.userId,
+            // subjectEmail resolved from userId inside createConsentRecord
             purpose,
             status: "granted",
-            consentDate: new Date(),
             withdrawalDate: null,
             noticeVersion: noticeVersion || DEFAULT_NOTICE_VERSION,
             source: source || "consent_settings",
             application: APPLICATION_NAME,
+            organizationId: ORGANIZATION_ID,
+            applicationId: APPLICATION_ID,
+            sourceUrl: resolveSourceUrl(purpose, source),
             dataCategories: Array.isArray(dataCategories) ? dataCategories : [],
         });
 
@@ -115,13 +205,13 @@ const grantConsent = async (req, res) => {
 };
 
 /**
- * POST /api/consents/withdraw
- * Body: { purpose }
+ * POST /api/consents/withdraw               (purpose in body)
+ * POST /api/consents/:purposeId/withdraw    (purpose in URL)
  * Marks the latest granted record for this purpose as withdrawn.
  */
 const withdrawConsent = async (req, res) => {
     try {
-        const { purpose } = req.body;
+        const purpose = req.params.purposeId || req.body.purpose;
 
         if (!purpose || typeof purpose !== "string") {
             return res.status(400).json({
@@ -160,4 +250,9 @@ const withdrawConsent = async (req, res) => {
     }
 };
 
-module.exports = { listConsents, grantConsent, withdrawConsent };
+module.exports = {
+    listConsents,
+    getConsentByPurpose,
+    grantConsent,
+    withdrawConsent,
+};

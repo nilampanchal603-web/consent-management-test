@@ -1,9 +1,20 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Document = require("../models/Document");
+const ConsentRecord = require("../models/ConsentRecord");
 const cloudinary = require("../utils/cloudinary");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 const PURPOSE = "identity_document_processing";
 const { DOCUMENT_TYPES } = Document;
+
+const CONSENT_META = {
+    purposeId: PURPOSE,
+    source: "document_upload_form",
+    sourceUrl: "/document-upload",
+    noticeVersion: "v1",
+    dataCategories: ["Identity Data", "Government ID Data"],
+};
 
 // Streams a memory-buffered file (from multer) to Cloudinary.
 const streamToCloudinary = (buffer, folder) =>
@@ -61,6 +72,23 @@ const uploadDocument = async (req, res) => {
             publicId: result.public_id,
             fileSize: req.file.size,
             consent: true,
+        });
+
+        // Create a separate "granted" consent record for identity_document_processing
+        await ConsentRecord.create({
+            consentId: crypto.randomUUID(),
+            userId: req.userId,
+            subjectEmail: req.user?.email?.toLowerCase() || null,
+            purpose: CONSENT_META.purposeId,
+            status: "granted",
+            consentDate: new Date(),
+            noticeVersion: CONSENT_META.noticeVersion,
+            source: CONSENT_META.source,
+            application: APPLICATION_ID,
+            organizationId: ORGANIZATION_ID,
+            applicationId: APPLICATION_ID,
+            sourceUrl: CONSENT_META.sourceUrl,
+            dataCategories: CONSENT_META.dataCategories,
         });
 
         return res.status(201).json({
@@ -144,9 +172,23 @@ const deleteDocument = async (req, res) => {
             });
         }
 
-        await cloudinary.uploader.destroy(record.publicId, { resource_type: "auto" });
-        await record.deleteOne();
+        // Delete from Cloudinary
+        if (record.publicId) {
+            try {
+                await cloudinary.uploader.destroy(record.publicId, {
+                    resource_type: "auto",
+                });
 
+            } catch (cloudinaryError) {
+                console.error(
+                    "CLOUDINARY DELETE ERROR:",
+                    cloudinaryError.message
+                );
+            }
+        }
+
+        // Delete from MongoDB
+        await record.deleteOne();
         return res.status(200).json({
             success: true,
             message: "Document deleted successfully",
@@ -154,8 +196,7 @@ const deleteDocument = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
-            message: "Failed to delete document",
-            err: error,
+            message: error.message || "Failed to delete document",
         });
     }
 };

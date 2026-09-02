@@ -1,8 +1,18 @@
 const Employment = require("../models/Employment");
+const { createConsentRecord } = require("../utils/consent");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 const PURPOSE = "employment_information";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^\d{10}$/;
+
+const CONSENT_META = {
+    purposeId: PURPOSE,
+    source: "employment_form",
+    sourceUrl: "/employment",
+    noticeVersion: "v1",
+    dataCategories: ["Employment Data", "Professional Data", "Financial Profile Data"],
+};
 
 const REQUIRED_FIELDS = [
     "companyName",
@@ -90,6 +100,21 @@ const submitEmployment = async (req, res) => {
         const record = await Employment.create({
             userId: req.userId,
             ...data,
+        });
+
+        // Create a separate "granted" consent record for employment_information.
+        // createConsentRecord resolves subjectEmail from userId (User.email).
+        await createConsentRecord({
+            userId: req.userId,
+            purpose: CONSENT_META.purposeId,
+            status: "granted",
+            noticeVersion: CONSENT_META.noticeVersion,
+            source: CONSENT_META.source,
+            application: APPLICATION_ID,
+            organizationId: ORGANIZATION_ID,
+            applicationId: APPLICATION_ID,
+            sourceUrl: CONSENT_META.sourceUrl,
+            dataCategories: CONSENT_META.dataCategories,
         });
 
         return res.status(201).json({

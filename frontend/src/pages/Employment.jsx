@@ -1,33 +1,69 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { getEmployment, createEmployment, updateEmployment } from "../lib/api";
+import { getEmployment, createEmployment, updateEmployment, listConsents, } from "../lib/api";
 import { submitWithConsent } from "../consent-sdk/consentSDK";
 
 const PERSONAL_DATA = "companyName,jobTitle,employeeId,workEmail,workPhone,employmentType,annualIncomeRange";
 const DATA_CATEGORY = "Employment Data,Professional Data,Financial Profile Data";
 
 const Employment = () => {
-    const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
+    const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm({ defaultValues: { consentAccepted: false }, });
     const [mode, setMode] = useState("loading"); // loading | add | edit
     const [banner, setBanner] = useState(null); // { type: "success"|"error", text }
+    const [consentStatus, setConsentStatus] = useState("loading");
 
     useEffect(() => {
         let active = true;
+
+        // Employment data
         getEmployment()
             .then((res) => {
                 if (!active) return;
+
                 reset(res.employment);
                 setMode("edit");
             })
             .catch((error) => {
                 if (!active) return;
+
                 if (error.status === 404) {
                     setMode("add");
                 } else {
                     setMode("add");
-                    setBanner({ type: "error", text: error.message });
+                    setBanner({
+                        type: "error",
+                        text: error.message,
+                    });
                 }
             });
+
+        // Employment consent status
+        listConsents()
+            .then((res) => {
+                if (!active) return;
+
+                const consents = res.consents || res;
+
+                const employmentConsent = consents.find(
+                    (consent) =>
+                        consent.purpose === "employment_information"
+                );
+
+                if (!employmentConsent) {
+                    setConsentStatus("not_granted");
+                } else if (employmentConsent.status === "granted") {
+                    setConsentStatus("granted");
+                } else if (employmentConsent.status === "withdrawn") {
+                    setConsentStatus("withdrawn");
+                } else {
+                    setConsentStatus("not_granted");
+                }
+            })
+            .catch(() => {
+                if (!active) return;
+                setConsentStatus("not_granted");
+            });
+
         return () => {
             active = false;
         };
@@ -35,6 +71,7 @@ const Employment = () => {
 
     const onSubmit = async (data) => {
         setBanner(null);
+
         try {
             await submitWithConsent(
                 {
@@ -43,18 +80,38 @@ const Employment = () => {
                     source: "Employment Form",
                 },
                 async () => {
+                    const { consentAccepted, ...employmentData } = data;
+
                     const res =
-                        mode === "edit" ? await updateEmployment(data) : await createEmployment(data);
-                    reset(res.employment);
-                    setMode("edit");
-                    setBanner({ type: "success", text: res.message });
+                        mode === "edit"
+                            ? await updateEmployment(employmentData)
+                            : await createEmployment(employmentData);
+
+                    reset({
+                        companyName: "",
+                        jobTitle: "",
+                        employeeId: "",
+                        workEmail: "",
+                        workPhone: "",
+                        employmentType: "",
+                        annualIncomeRange: "",
+                        consentAccepted: false,
+                    });
+                    setMode("add");
+
+                    setBanner({
+                        type: "success",
+                        text: res.message,
+                    });
                 }
             );
         } catch (error) {
-            setBanner({ type: "error", text: error.message });
+            setBanner({
+                type: "error",
+                text: error.message,
+            });
         }
     };
-
     if (mode === "loading") {
         return <div className="min-h-screen bg-gray-100 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
     }
@@ -75,11 +132,36 @@ const Employment = () => {
                     </p>
                 </div>
 
+                <div className="mb-4 flex justify-center">
+                    {consentStatus === "loading" && (
+                        <span className="text-sm text-slate-500">
+                            Checking consent status...
+                        </span>
+                    )}
+
+                    {consentStatus === "granted" && (
+                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
+                            Consent Status: Granted ✓
+                        </span>
+                    )}
+
+                    {consentStatus === "withdrawn" && (
+                        <span className="rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-600">
+                            Consent Status: Withdrawn
+                        </span>
+                    )}
+
+                    {consentStatus === "not_granted" && (
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
+                            Consent Status: Not Granted
+                        </span>
+                    )}
+                </div>
+
                 {banner && (
                     <div
-                        className={`mb-4 rounded-md px-3 py-2 text-sm ${
-                            banner.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
-                        }`}
+                        className={`mb-4 rounded-md px-3 py-2 text-sm ${banner.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                            }`}
                     >
                         {banner.text}
                     </div>
@@ -132,7 +214,7 @@ const Employment = () => {
                             {...register("jobTitle", {
                                 required: "Job title is required",
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.jobTitle?.message}
@@ -154,7 +236,7 @@ const Employment = () => {
                             {...register("employeeId", {
                                 required: "Employee ID is required",
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.employeeId?.message}
@@ -180,7 +262,7 @@ const Employment = () => {
                                     message: "Enter a valid work email",
                                 },
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.workEmail?.message}
@@ -206,7 +288,7 @@ const Employment = () => {
                                     message: "Enter a valid 10-digit phone number",
                                 },
                             })}
-                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]"/>
+                            className="w-full rounded-md border border-[#C9D6CE] bg-white px-3 py-2 text-sm text-[#26332C] placeholder:text-[#98A39D] outline-none transition focus:border-[#3F8F5B] focus:ring-1 focus:ring-[#3F8F5B]" />
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.workPhone?.message}
@@ -254,6 +336,28 @@ const Employment = () => {
 
                         <p className="mt-1 min-h-[16px] text-xs text-red-500">
                             {errors.annualIncomeRange?.message}
+                        </p>
+                    </div>
+
+                    {/* Consent */}
+                    <div className="md:col-span-2 mt-2">
+                        <label className="flex items-start gap-2 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                {...register("consentAccepted", {
+                                    required: "You must give consent to submit your employment information",
+                                })}
+                                className="mt-1 h-4 w-4 rounded border-[#C9D6CE] text-[#3F8F5B] focus:ring-[#3F8F5B]"
+                            />
+
+                            <span className="text-sm text-[#68756E]">
+                                I agree to the processing of my employment information
+                                for employment-related purposes.
+                            </span>
+                        </label>
+
+                        <p className="mt-1 text-xs text-red-500">
+                            {errors.consentAccepted?.message}
                         </p>
                     </div>
 

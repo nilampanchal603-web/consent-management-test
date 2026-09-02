@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const Newsletter = require("../models/Newsletter");
 const ConsentRecord = require("../models/ConsentRecord");
 const User = require("../models/User");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 /**
  * Newsletter subscription.
@@ -17,8 +18,8 @@ const User = require("../models/User");
 
 // Fixed consent metadata for the newsletter form
 const CONSENT_META = {
-    organizationId: "org_xyz_001",
-    applicationId: "app_xyz_web_001",
+    organizationId: ORGANIZATION_ID,
+    applicationId: APPLICATION_ID,
     purposeId: "newsletter_marketing",
     source: "newsletter_form",
     sourceUrl: "/newsletter",

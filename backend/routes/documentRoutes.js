@@ -24,14 +24,27 @@ const handleUpload = (req, res, next) => {
     });
 };
 
+// multipart/form-data fields arrive as strings; normalize the consent flag to a
+// boolean so requireConsent's explicit-flag branch (public-form style) accepts
+// it. Local to this route — the shared middleware is unchanged.
+const normalizeConsentFlag = (req, res, next) => {
+    if (typeof req.body?.consent === "string") {
+        req.body.consent = req.body.consent === "true";
+    }
+    next();
+};
+
 // POST /api/documents/upload
+// handleUpload (multer) runs first so the `consent` form field is parsed before
+// requireConsent reads it.
 router.post(
     "/upload",
     requireAuth,
+    handleUpload,
+    normalizeConsentFlag,
     requireConsent("identity_document_processing", {
         failureMessage: "Identity document processing consent is required",
     }),
-    handleUpload,
     uploadDocument
 );
 

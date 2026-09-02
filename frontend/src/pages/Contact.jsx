@@ -100,7 +100,15 @@ const Contact = () => {
                     Have a question? Send us a message and we will get back to you.
                 </p>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-2">
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="space-y-2"
+                    data-consent-form="true"
+                    data-consent-purpose="contact_enquiry"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data="name,email,phone,company,message"
+                    data-data-category="Identity Data,Contact Data"
+                >
 
                     {/* Name */}
                     <div>

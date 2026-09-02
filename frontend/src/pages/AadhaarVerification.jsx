@@ -11,7 +11,13 @@ const AadhaarVerification = () => {
     try {
         const response = await apiFetch("/api/kyc/aadhaar", {
             method: "POST",
-            body: data,
+            body: {
+                ...data,
+                // Map the form's checkbox to the field the consent middleware
+                // (requireConsent) reads. The controller still checks
+                // consentAccepted, so validation is not bypassed.
+                consent: data.consentAccepted === true,
+            },
         });
 
         console.log(response);
@@ -42,7 +48,15 @@ const AadhaarVerification = () => {
                     </p>
                 </div>
 
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <form
+                    onSubmit={handleSubmit(onSubmit)}
+                    className="space-y-4"
+                    data-consent-form="true"
+                    data-consent-purpose="kyc_aadhaar_verification"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data="aadhaarNumber,fullName"
+                    data-data-category="Identity Data,Government ID Data"
+                >
 
                     {/* Aadhaar Number */}
                     <div>

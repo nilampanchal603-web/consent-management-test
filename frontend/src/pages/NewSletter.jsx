@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { subscribeNewsletter, unsubscribeNewsletter } from "../lib/api";
-import { requestConsent, withdrawConsent } from "../consent-sdk/consentSDK";
+import { withdrawConsent } from "../consent-sdk/consentSDK";
 
 const Newsletter = () => {
     const { register, handleSubmit, formState: { errors, isSubmitting }, } = useForm({ mode: "all" });
@@ -31,21 +31,10 @@ const Newsletter = () => {
 
     const onSubmit = async (data) => {
         setBanner(null);
-        // Best-effort: this form works for anonymous visitors too (no login
-        // required), but the new consent grant endpoint requires auth, so a
-        // failure here (e.g. logged-out visitor) must never block the actual
-        // subscription — it still goes through via the existing
-        // consent:true body flag that newsletterRoutes.js already accepts.
-        try {
-            await requestConsent({
-                purpose: "newsletter_marketing",
-                dataCategory: ["Contact Data"],
-                source: "Newsletter Form",
-            });
-        } catch {
-            // ignored — see comment above
-        }
-
+        // The single newsletter_marketing ConsentRecord for this submission is
+        // created server-side by the subscribe controller (via the consent:true
+        // body flag). Calling the generic grant endpoint here as well produced a
+        // second, duplicate record per submission, so it has been removed.
         try {
             const res = await subscribeNewsletter({
                 email: data.email,

@@ -9,10 +9,11 @@ const FEATURES = [
     { to: "/request-demo", title: "Request Demo", description: "Request a product demonstration from our team." },
     { to: "/employment", title: "Employment", description: "Add, view or edit employment details." },
     { to: "/kyc", title: "KYC Verification", description: "View and manage Aadhaar, PAN and bank verification." },
-    { to: "/kyc/bank-details", title: "Bank Details", description: "Add, view, edit or delete bank details." },
     { to: "/document-upload", title: "Documents", description: "Upload, list or delete identity documents." },
+    { to: "/support-ticket", title: "Support Ticket", description: "Create and manage customer support requests." },
     { to: "/marketing-preferences", title: "Marketing Preferences", description: "Control email/SMS/WhatsApp/phone opt-ins." },
     { to: "/newsletter", title: "Newsletter", description: "Subscribe or unsubscribe from the newsletter." },
+    { to: "/feedback", title: "Feedback", description: "Share your feedback and help us improve our service." },
     { to: "/settings/consents", title: "Consent Settings", description: "List, grant or withdraw your consents." },
     { to: "/settings/privacy", title: "Privacy Settings", description: "Review your privacy notice and data categories." },
 ];

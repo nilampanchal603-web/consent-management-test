@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { listDocuments, uploadDocument as uploadDocumentApi, deleteDocument } from "../lib/api";
-import { submitWithConsent } from "../consent-sdk/consentSDK";
 
 const DOCUMENT_TYPES = [
     "Aadhaar Demo",
@@ -92,26 +91,23 @@ const DocumentUpload = () => {
 
         setUploading(true);
         try {
-            await submitWithConsent(
-                {
-                    purpose: "identity_document_processing",
-                    dataCategory: ["Identity Data", "Government ID Data"],
-                    source: "Document Upload Form",
-                },
-                async () => {
-                    const formData = new FormData();
-                    formData.append("documentType", documentType);
-                    formData.append("file", file);
-                    const res = await uploadDocumentApi(formData);
-                    setBanner({ type: "success", text: res.message });
-                    setDocumentType("");
-                    setFile(null);
-                    setConsent(false);
-                    setSubmitted(false);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                    loadDocuments();
-                }
-            );
+            // The identity_document_processing ConsentRecord for this upload is
+            // created server-side by the upload controller (the canonical flow).
+            // The form's checkbox is sent as `consent` and satisfies the
+            // requireConsent gate — no separate SDK grant call, which would
+            // otherwise produce a second, duplicate ConsentRecord per upload.
+            const formData = new FormData();
+            formData.append("documentType", documentType);
+            formData.append("file", file);
+            formData.append("consent", "true");
+            const res = await uploadDocumentApi(formData);
+            setBanner({ type: "success", text: res.message });
+            setDocumentType("");
+            setFile(null);
+            setConsent(false);
+            setSubmitted(false);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            loadDocuments();
         } catch (error) {
             setBanner({ type: "error", text: error.message });
         } finally {
@@ -119,19 +115,29 @@ const DocumentUpload = () => {
         }
     };
 
-    const onDelete = async (id) => {
+   const onDelete = async (id) => {
         setDeletingId(id);
-        setBanner(null);
-        try {
-            const res = await deleteDocument(id);
-            setBanner({ type: "success", text: res.message });
-            setDocuments((prev) => prev.filter((d) => d.id !== id));
-        } catch (error) {
-            setBanner({ type: "error", text: error.message });
-        } finally {
-            setDeletingId(null);
-        }
-    };
+    setBanner(null);
+
+    try {
+        const res = await deleteDocument(id);
+        setBanner({
+            type: "success",
+            text: res.message,
+        });
+
+        setDocuments((prev) =>
+            prev.filter((d) => String(d.id) !== String(id))
+        );
+    } catch (error) {
+              setBanner({
+            type: "error",
+            text: error.message,
+        });
+    } finally {
+        setDeletingId(null);
+    }
+};
 
     return (
         <div className="min-h-screen w-full bg-slate-50 px-4 py-10 sm:px-6 sm:py-12">

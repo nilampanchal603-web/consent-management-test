@@ -12,6 +12,12 @@
 //   NEVER the actual field values the user typed):
 //     form:detected      - a [data-consent-form] element appeared in the DOM
 //     form:submitted     - a [data-consent-form] element was submitted
+//
+//   form:detected / form:submitted detail shape:
+//     { url, formId, formName, purpose, appId, personalData[], dataCategory[],
+//       fields: [{ name, type, personalData }] }
+//   `fields` is structural only — input name + type + whether it is flagged as
+//   personal data. Input .value is never read.
 //     consent:requested  - a grant/withdraw call is about to be made
 //     consent:granted    - the backend confirmed the consent as granted
 //     consent:rejected   - the grant/withdraw call failed
@@ -20,25 +26,57 @@
 // SECURITY: this module never reads field values, never logs form data, and
 // every dispatched event detail is limited to consent/form metadata.
 
-import { grantConsentApi, withdrawConsentApi } from "../lib/api";
+import { grantConsentApi, withdrawConsentApi, listConsents } from "../lib/api";
 import { APP_ID } from "./purposes";
 
 const dispatch = (name, detail) => {
     window.dispatchEvent(new CustomEvent(name, { detail }));
 };
 
+const splitList = (raw) =>
+    (raw || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+/**
+ * Enumerate a form's inputs for discovery. STRUCTURE ONLY: input name + type,
+ * plus whether the field is flagged as personal data via data-personal-data.
+ * The input's .value is never read, so nothing the user typed can leak.
+ */
+const readFormFields = (formEl) => {
+    const personal = new Set(splitList(formEl.dataset.personalData));
+
+    // <form> exposes .elements; a non-form container marked data-consent-form
+    // (e.g. a settings panel) is queried directly.
+    const controls = formEl.elements
+        ? Array.from(formEl.elements)
+        : Array.from(formEl.querySelectorAll("input, select, textarea"));
+
+    const seen = new Set();
+    const fields = [];
+    for (const el of controls) {
+        const name = el.name || el.id;
+        if (!name || seen.has(name)) continue;
+        seen.add(name);
+        fields.push({
+            name,
+            type: (el.type || el.tagName || "").toLowerCase(),
+            personalData: personal.has(name),
+        });
+    }
+    return fields;
+};
+
 const readFormMeta = (formEl) => ({
-    formId: formEl.id || formEl.getAttribute("name") || null,
+    url: typeof window !== "undefined" ? window.location.href : null,
+    formId: formEl.id || null,
+    formName: formEl.getAttribute("name") || null,
     purpose: formEl.dataset.consentPurpose || null,
     appId: formEl.dataset.consentAppId || APP_ID,
-    personalData: (formEl.dataset.personalData || "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    dataCategory: (formEl.dataset.dataCategory || "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
+    personalData: splitList(formEl.dataset.personalData),
+    dataCategory: splitList(formEl.dataset.dataCategory),
+    fields: readFormFields(formEl),
 });
 
 const scanForms = (root = document) => {
@@ -93,6 +131,38 @@ export const requestConsent = async ({ purpose, appId = APP_ID, personalData, da
         dispatch("consent:rejected", { ...detail, message: error.message });
         throw error;
     }
+};
+
+/**
+ * Records consent for a purpose. Alias of requestConsent() — with the current
+ * demo backend, "requesting" a grant IS the record step (a ConsentRecord row is
+ * created via POST /api/consents/grant). Kept as a separate named export so
+ * callers/PRD Section 26 can talk about "recording" consent explicitly, and so a
+ * future real Consent SDK can split request vs. record without touching callers.
+ */
+export const recordConsent = requestConsent;
+
+/**
+ * Returns the current stored status for a single purpose for the logged-in user:
+ * "granted" | "withdrawn" | "pending" | "missing".
+ * Reads from GET /api/consents (the ConsentRecord store).
+ */
+export const getConsentStatus = async (purpose) => {
+    try {
+        const res = await listConsents();
+        const list = res.consents || res || [];
+        const record = list.find((c) => c.purpose === purpose);
+        return record ? record.status : "missing";
+    } catch {
+        return "missing";
+    }
+};
+
+/**
+ * Convenience boolean check: is consent currently granted for this purpose?
+ */
+export const checkConsent = async (purpose) => {
+    return (await getConsentStatus(purpose)) === "granted";
 };
 
 /**

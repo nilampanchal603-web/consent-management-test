@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { listConsents } from "../lib/api";
+import { listConsents, requestMyData, requestAccountDeletion } from "../lib/api";
 import { CONSENT_PURPOSES } from "../consent-sdk/purposes";
 
 const dataCategories = [
@@ -42,6 +42,58 @@ const PrivacySettings = () => {
     const [records, setRecords] = useState({});
     const [loading, setLoading] = useState(true);
     const [noticeOpen, setNoticeOpen] = useState(false);
+
+    // Request Data
+    const [dataBusy, setDataBusy] = useState(false);
+    const [dataResult, setDataResult] = useState(null); // { type, text, payload? }
+
+    // Delete Account
+    const [deleteConfirm, setDeleteConfirm] = useState("");
+    const [deleteBusy, setDeleteBusy] = useState(false);
+    const [deleteResult, setDeleteResult] = useState(null); // { type, text }
+
+    const handleRequestData = async () => {
+        setDataBusy(true);
+        setDataResult(null);
+        try {
+            const res = await requestMyData();
+            setDataResult({
+                type: "success",
+                text: res.message || "Data request recorded.",
+                payload: res.data,
+            });
+        } catch (error) {
+            setDataResult({ type: "error", text: error.message || "Failed to request data" });
+        } finally {
+            setDataBusy(false);
+        }
+    };
+
+    const downloadData = () => {
+        if (!dataResult?.payload) return;
+        const blob = new Blob([JSON.stringify(dataResult.payload, null, 2)], {
+            type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "my-data.json";
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const handleDeleteAccount = async () => {
+        setDeleteBusy(true);
+        setDeleteResult(null);
+        try {
+            const res = await requestAccountDeletion();
+            setDeleteResult({ type: "success", text: res.message || "Account deletion requested." });
+        } catch (error) {
+            setDeleteResult({ type: "error", text: error.message || "Failed to request account deletion" });
+        } finally {
+            setDeleteBusy(false);
+        }
+    };
 
     useEffect(() => {
         listConsents()
@@ -162,6 +214,82 @@ const PrivacySettings = () => {
                         >
                             Go to Consent Settings
                         </Link>
+                    </section>
+
+                    {/* Request Data */}
+                    <Section
+                        title="Request Data"
+                        description="Get a copy of all personal data we hold about you."
+                    >
+                        <button
+                            type="button"
+                            onClick={handleRequestData}
+                            disabled={dataBusy}
+                            className="inline-flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-500 hover:text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-60 sm:w-auto"
+                        >
+                            {dataBusy ? "Requesting…" : "Request My Data"}
+                        </button>
+
+                        {dataResult && (
+                            <div
+                                className={`mt-3 rounded-lg px-4 py-3 text-sm ${
+                                    dataResult.type === "success"
+                                        ? "bg-emerald-50 text-emerald-700"
+                                        : "bg-red-50 text-red-600"
+                                }`}
+                            >
+                                <p>{dataResult.text}</p>
+                                {dataResult.payload && (
+                                    <button
+                                        type="button"
+                                        onClick={downloadData}
+                                        className="mt-2 inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50"
+                                    >
+                                        Download my-data.json
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </Section>
+
+                    {/* Delete Account */}
+                    <section className="mt-6 rounded-xl border border-red-200 bg-red-50/50 p-5">
+                        <h2 className="text-base font-semibold tracking-tight text-red-800">
+                            Delete Account
+                        </h2>
+                        <p className="mt-1 text-sm text-red-700/80">
+                            Request deletion of your account and personal data. This action cannot be
+                            undone. Type <span className="font-semibold">DELETE</span> to confirm.
+                        </p>
+                        <input
+                            type="text"
+                            value={deleteConfirm}
+                            onChange={(e) => setDeleteConfirm(e.target.value)}
+                            placeholder="DELETE"
+                            className="mt-3 w-full rounded-lg border border-red-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100 sm:max-w-xs"
+                        />
+                        <div>
+                            <button
+                                type="button"
+                                onClick={handleDeleteAccount}
+                                disabled={deleteBusy || deleteConfirm !== "DELETE"}
+                                className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                            >
+                                {deleteBusy ? "Submitting…" : "Delete My Account"}
+                            </button>
+                        </div>
+
+                        {deleteResult && (
+                            <div
+                                className={`mt-3 rounded-lg px-4 py-3 text-sm ${
+                                    deleteResult.type === "success"
+                                        ? "bg-emerald-50 text-emerald-700"
+                                        : "bg-red-50 text-red-600"
+                                }`}
+                            >
+                                {deleteResult.text}
+                            </div>
+                        )}
                     </section>
 
                 </div>

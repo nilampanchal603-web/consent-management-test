@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const DemoRequest = require("../models/DemoRequest");
 const ConsentRecord = require("../models/ConsentRecord");
 const User = require("../models/User");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 /**
  * Request Demo.
@@ -16,8 +17,8 @@ const User = require("../models/User");
  */
 
 const CONSENT_META = {
-    organizationId: "org_xyz_001",
-    applicationId: "app_xyz_web_001",
+    organizationId: ORGANIZATION_ID,
+    applicationId: APPLICATION_ID,
     purposeId: "sales_demo_request",
     source: "demo_request_form",
     sourceUrl: "/request-demo",

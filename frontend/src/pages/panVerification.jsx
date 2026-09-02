@@ -12,12 +12,16 @@ const PanVerification = () => {
         const result = await submitPan({
             panNumber: data.panNumber,
             fullName: data.fullName,
+            consentAccepted: data.consentAccepted === true,
+            // Map the checkbox to the field the consent middleware
+            // (requireConsent) reads. Consent validation is not bypassed.
+            consent: data.consentAccepted === true,
         });
 
         console.log("PAN API Response:", result);
 
         alert(
-            `PAN submitted successfully!\nStatus: ${result.pan.status}\nPAN: ${result.pan.maskedNumber}`
+            `PAN submitted successfully!`
         );
 
         reset();
@@ -47,7 +51,13 @@ const PanVerification = () => {
 
                 <form
                     onSubmit={handleSubmit(onSubmit)}
-                    className="space-y-4">
+                    className="space-y-4"
+                    data-consent-form="true"
+                    data-consent-purpose="kyc_pan_verification"
+                    data-consent-app-id="consent-test-app"
+                    data-personal-data="panNumber,fullName"
+                    data-data-category="Identity Data,Government ID Data"
+                >
 
                     {/* PAN Number */}
                     <div>

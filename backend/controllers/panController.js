@@ -1,9 +1,21 @@
+const crypto = require("crypto");
+
 const PanVerification = require("../models/PanVerification");
 const Kyc = require("../models/Kyc");
+const ConsentRecord = require("../models/ConsentRecord");
 const { maskPan } = require("../utils/mask");
+const { ORGANIZATION_ID, APPLICATION_ID } = require("../config/consentConfig");
 
 const PURPOSE = "kyc_pan_verification";
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
+// Fixed consent metadata for the PAN verification form.
+const CONSENT_META = {
+    source: "kyc_pan_form",
+    sourceUrl: "/kyc/pan",
+    noticeVersion: "v1",
+    dataCategories: ["Identity Data", "Government ID Data"],
+};
 
 /**
  * POST /api/kyc/pan
@@ -15,19 +27,20 @@ const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
  */
 const submitPan = async (req, res) => {
     try {
-        console.log("========== PAN API HIT ==========");
-        console.log("REQ.USER ID:", req.userId);
-        console.log("REQ.BODY:", {
-            panNumber: req.body.panNumber,
-            fullName: req.body.fullName,
-        });
-
-        const { panNumber, fullName } = req.body;
+        const { panNumber, fullName, consentAccepted } = req.body;
 
         if (!panNumber || !fullName) {
             return res.status(400).json({
                 success: false,
                 message: "panNumber and fullName are required",
+            });
+        }
+
+        if (consentAccepted !== true) {
+            return res.status(403).json({
+                success: false,
+                message: "PAN verification consent is required",
+                purpose: PURPOSE,
             });
         }
 
@@ -41,6 +54,31 @@ const submitPan = async (req, res) => {
         }
 
         console.log("PAN VALID");
+
+        // Consent accepted -> record it before any PAN data is stored.
+        // Idempotent: reuse an existing granted record instead of duplicating.
+        const existingConsent = await ConsentRecord.findOne({
+            userId: req.userId,
+            purpose: PURPOSE,
+        }).sort({ consentDate: -1 });
+
+        if (!existingConsent || existingConsent.status !== "granted") {
+            await ConsentRecord.create({
+                consentId: crypto.randomUUID(),
+                userId: req.userId,
+                subjectEmail: req.user?.email?.toLowerCase() || null,
+                purpose: PURPOSE,
+                status: "granted",
+                consentDate: new Date(),
+                noticeVersion: CONSENT_META.noticeVersion,
+                source: CONSENT_META.source,
+                application: APPLICATION_ID,
+                organizationId: ORGANIZATION_ID,
+                applicationId: APPLICATION_ID,
+                sourceUrl: CONSENT_META.sourceUrl,
+                dataCategories: CONSENT_META.dataCategories,
+            });
+        }
 
         const record = await PanVerification.create({
             userId: req.userId,

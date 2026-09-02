@@ -75,6 +75,10 @@ app.use("/api", feedbackRoutes);
 const consentRoutes = require("./routes/consentRoutes");
 app.use("/api/consents", consentRoutes);
 
+// Privacy settings (data request / account deletion) — PRD Section 22
+const privacyRoutes = require("./routes/privacyRoutes");
+app.use("/api/privacy", privacyRoutes);
+
 // Test route
 app.get("/", (req, res) => {
     res.json({

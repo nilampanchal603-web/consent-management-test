@@ -1,4 +1,10 @@
+import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
+import { submitFeedback, grantConsentByPurpose } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
+import { getPurpose } from "../consent-sdk/purposes";
+
+const FEEDBACK_PURPOSE = "service_feedback";
 
 const fieldClass = (hasError) =>
     [
@@ -45,19 +51,45 @@ const StarRating = ({ value, onChange }) => (
 );
 
 const Feedback = () => {
+    const { user } = useAuth();
+    const [successMessage, setSuccessMessage] = useState("");
     const {
         register,
         handleSubmit,
-        control,
+        control,reset,
         formState: { errors, isSubmitting },
     } = useForm({ mode: "all", defaultValues: { rating: 0 } });
 
-    const onSubmit = (data) => {
-        console.log(data);
 
-        // Backend API (not wired yet):
-        // POST /api/feedback
+    const onSubmit = async (data) => {
+        setSuccessMessage("");
+
+        try {
+            if (user?.id) {
+                // Logged-in: ensure a service_feedback ConsentRecord exists for
+                // THIS user before hitting requireConsent("service_feedback").
+                // grant is idempotent (200 "already granted" is fine).
+                const meta = getPurpose(FEEDBACK_PURPOSE);
+                await grantConsentByPurpose(FEEDBACK_PURPOSE, {
+                    source: "Feedback Form",
+                    dataCategories: meta?.dataCategories || ["Contact Data", "Feedback Data"],
+                });
+                await submitFeedback(data);
+            } else {
+                // Public / not logged in: use the explicit consent-flag path the
+                // consent middleware supports for public forms.
+                await submitFeedback({ ...data, consent: true });
+            }
+
+            setSuccessMessage("Feedback submitted successfully!");
+            reset()
+        } catch (error) {
+            console.error("Feedback submission failed:", error);
+
+            alert(error.message || "Failed to submit feedback");
+        }
     };
+
 
     return (
         <div className="min-h-screen w-full bg-slate-50 px-4 py-10 sm:px-6 sm:py-12">
@@ -75,7 +107,21 @@ const Feedback = () => {
 
                 {/* Card */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+                    {successMessage && (
+                        <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                            ✓ {successMessage}
+                        </div>
+                    )}
+                    <form
+                        onSubmit={handleSubmit(onSubmit)}
+                        noValidate
+                        className="space-y-4"
+                        data-consent-form="true"
+                        data-consent-purpose="service_feedback"
+                        data-consent-app-id="consent-test-app"
+                        data-personal-data="name,email,feedback"
+                        data-data-category="Contact Data,Feedback Data"
+                    >
 
                         {/* Name */}
                         <div>
